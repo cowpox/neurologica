@@ -3,7 +3,7 @@
  * pistas, registra as portas do Ato 1 e mostra a conquista quando o aluno resolve.
  *
  * O progresso fica só neste navegador (localStorage, com try/catch: sem ele, vale até
- * recarregar a página). Nada vai para a rede: sem nome, sem conta, sem banco (Decisão 9).
+ * recarregar a página). Nada vai para a rede: sem nome, sem conta, sem banco.
  * O botão "zerar progresso" do rodapé serve aos ensaios e às repetições da apresentação.
  */
 
@@ -52,7 +52,7 @@ const TEXTOS = {
     pistas: [
       'Com um neurônio só, o XOR não tem solução. Troque o modelo para a <strong>rede 2-2-1</strong>: agora há dois neurônios na camada oculta, e cada um traça a sua reta.',
       'A rede treina, mas olhe a curva de erro: ela cai devagar ou trava? Dois controles mudam o ritmo: o <strong>η</strong> (o tamanho do passo) e a <strong>ativação</strong> (como cada neurônio responde).',
-      'Para o erro voltar até os neurônios ocultos, a ativação precisa ter inclinação. A sigmoide achata nas pontas, e com η pequeno o passo quase some. Aumente o η (ou troque para tanh ou ReLU) e compare as curvas.',
+      'Com a ativação Linear, nenhum η resolve: sem uma dobra no meio, duas camadas valem uma reta só. Troque para uma ativação não linear (tanh, ReLU, sigmoide...). Se a curva ainda cair devagar, aumente o η: a sigmoide achata nas pontas, e com η pequeno o passo quase some.',
     ],
     porque: 'Duas retas recortam a faixa do XOR, e o backpropagation só consegue ajustá-las porque a ativação é não linear e diferenciável; com passo e ativação adequados, o erro chega aos neurônios escondidos.',
     conquista: ({ porta, taxa, ativacao, treino }) => ({

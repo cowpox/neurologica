@@ -2,7 +2,7 @@
  * Coluna do algoritmo: o que está acontecendo por dentro, em texto e em fórmula.
  *
  * É a metade do layout que o TensorFlow Playground não tem, e o principal
- * diferencial do projeto registrado em `planejamento/03_referencias.md`: mostrar a
+ * diferencial do projeto: mostrar a
  * equação do hiperplano com os pesos de agora, a linha de pseudocódigo que está
  * rodando, e o log de cada iteração.
  *
@@ -30,7 +30,10 @@ function comSinal(numero) {
   return `${valor < 0 ? '−' : '+'}${Math.abs(valor).toFixed(3)}`;
 }
 
-/** Nome curto de cada passo, para aparecer ao lado das abas quando o log está aberto. */
+/** A mesma largura em que o CSS das abas muda para o celular. */
+const TELA_DE_CELULAR = '(max-width: 720px)';
+
+/** Nome curto de cada passo, para aparecer junto das abas quando o log está aberto. */
 const NOMES_DE_PASSO = {
   inicio: 'inicializando os pesos',
   cabecalho: 'início da época',
@@ -50,6 +53,77 @@ const NOMES_DE_PASSO = {
   limite: 'verificando o limite de épocas',
   reinicio: 'verificando estagnação',
 };
+
+/**
+ * Transforma a marcação mínima do pseudocódigo em nós do DOM (sem innerHTML):
+ *   **se**   palavra de controle (negrito)
+ *   *w*      variável (itálico)
+ *   {(...)}  comentário (verde); pode conter variáveis
+ * O resto (←, ·, +, degrau, σ...) é operação e fica no estilo normal.
+ */
+const MARCACAO_PSEUDO = /(\*\*[^*]+\*\*|\*[^*]+\*|\{[^}]*\})/;
+
+function marcarPseudocodigo(texto) {
+  return texto.split(MARCACAO_PSEUDO).filter(Boolean).map((parte) => {
+    let classe = null;
+    let conteudo = null;
+    if (parte.startsWith('**')) {
+      classe = 'pseudo-controle';
+      conteudo = [document.createTextNode(parte.slice(2, -2))];
+    } else if (parte.startsWith('*')) {
+      classe = 'pseudo-variavel';
+      conteudo = [document.createTextNode(parte.slice(1, -1))];
+    } else if (parte.startsWith('{')) {
+      const miolo = parte.slice(1, -1);
+      classe = miolo.replace(/\*/g, '').length <= MAX_COMENTARIO_SEM_QUEBRA
+        ? 'pseudo-comentario pseudo-bloco' : 'pseudo-comentario';
+      conteudo = marcarPseudocodigo(miolo);
+    } else {
+      return document.createTextNode(parte);
+    }
+    const span = document.createElement('span');
+    span.className = classe;
+    span.append(...conteudo);
+    return span;
+  });
+}
+
+/** Atribuições curtas (até este tamanho, em caracteres) não quebram no meio, nem no celular. */
+const MAX_BLOCO_SEM_QUEBRA = 34;
+/** Comentários curtos também não partem ao meio; os longos quebram entre as palavras. */
+const MAX_COMENTARIO_SEM_QUEBRA = 22;
+
+/**
+ * Monta uma linha do pseudocódigo para telas estreitas. Os espaços do texto que alinham
+ * "cláusulas" (2 ou mais seguidos) viram uma quebra possível entre elas, e cada cláusula
+ * curta vira um bloco que não quebra por dentro: `w ← w + η·erro·x` ou sai inteira ou vai
+ * inteira para a linha de baixo. Um "e" solto cola na cláusula seguinte, em vez de ficar no
+ * fim da linha. O que for mais longo que o limite (e os comentários) quebra normalmente.
+ */
+function montarLinhaDePseudocodigo(texto) {
+  const clausulas = [];
+  texto.split(/ {2,}/).filter(Boolean).forEach((clausula) => {
+    const anterior = clausulas[clausulas.length - 1];
+    if (anterior === 'e') clausulas[clausulas.length - 1] = `e ${clausula}`;
+    else clausulas.push(clausula);
+  });
+
+  const nos = [];
+  clausulas.forEach((clausula, i) => {
+    if (i > 0) nos.push(document.createTextNode(' '));
+    const conteudo = marcarPseudocodigo(clausula);
+    const plano = clausula.replace(/[*{}]/g, '');
+    if (clausula.includes('{') || plano.length > MAX_BLOCO_SEM_QUEBRA) {
+      nos.push(...conteudo);
+    } else {
+      const bloco = document.createElement('span');
+      bloco.className = 'pseudo-bloco';
+      bloco.append(...conteudo);
+      nos.push(bloco);
+    }
+  });
+  return nos;
+}
 
 export class PainelAlgoritmo {
   constructor(container, { pseudocodigo = [], titulo = '' } = {}) {
@@ -75,6 +149,9 @@ export class PainelAlgoritmo {
         </div>
         <div class="aba-painel aba-painel--log" role="tabpanel" data-painel="log" hidden>
           <div class="painel-log" role="log" aria-live="polite"></div>
+          <div class="log-rolagem" aria-hidden="true" hidden>
+            <div class="log-rolagem-trilho"><div class="log-rolagem-polegar"></div></div>
+          </div>
         </div>
       </div>
     `;
@@ -87,10 +164,15 @@ export class PainelAlgoritmo {
     this.abas = [...this.container.querySelectorAll('.aba')];
     this.paineis = [...this.container.querySelectorAll('.aba-painel')];
     this.elLog = this.container.querySelector('.painel-log');
+    this.elRolagem = this.container.querySelector('.log-rolagem');
+    this.elTrilho = this.container.querySelector('.log-rolagem-trilho');
+    this.elPolegar = this.container.querySelector('.log-rolagem-polegar');
 
     this.definirPseudocodigo(pseudocodigo);
     this.linhasLog = [];
     this.montarAbas();
+    this.posicionarPista();
+    this.montarRolagemDoLog();
 
     // O log fica "colado" na última linha enquanto o leitor não rolar para cima. Se a
     // altura da caixa mudar (aba reaberta, dica da primeira visita sumindo, janela
@@ -101,8 +183,62 @@ export class PainelAlgoritmo {
       this.logColado = scrollHeight - scrollTop - clientHeight < 24;
     }, { passive: true });
     if (typeof ResizeObserver === 'function') {
-      new ResizeObserver(() => { if (this.logColado) this.rolarLogParaOFim(); }).observe(this.elLog);
+      new ResizeObserver(() => {
+        if (this.logColado) this.rolarLogParaOFim();
+        this.agendarRolagemDoLog();
+      }).observe(this.elLog);
     }
+  }
+
+  /**
+   * Barra de rolagem horizontal do log, sempre à vista no celular (o CSS a esconde nas telas
+   * largas). A barra do próprio navegador ali só aparece enquanto o dedo desliza, e quem não
+   * sabe que as linhas continuam para o lado lê só a metade. Arrastar ou tocar nela rola o log.
+   */
+  montarRolagemDoLog() {
+    this.elLog.addEventListener('scroll', () => this.agendarRolagemDoLog(), { passive: true });
+
+    let pega = null; // distância entre o dedo e a borda esquerda do polegar, durante o arrasto
+    const arrastar = (evento) => {
+      const trilho = this.elTrilho.getBoundingClientRect();
+      const curso = trilho.width - this.elPolegar.offsetWidth;
+      if (curso <= 0) return;
+      const fracao = (evento.clientX - trilho.left - pega) / curso;
+      this.elLog.scrollLeft = fracao * (this.elLog.scrollWidth - this.elLog.clientWidth);
+    };
+    this.elRolagem.addEventListener('pointerdown', (evento) => {
+      const polegar = this.elPolegar.getBoundingClientRect();
+      const noPolegar = evento.clientX >= polegar.left && evento.clientX <= polegar.right;
+      // fora do polegar, ele pula para ficar centrado no dedo
+      pega = noPolegar ? evento.clientX - polegar.left : polegar.width / 2;
+      this.elRolagem.setPointerCapture(evento.pointerId);
+      arrastar(evento);
+    });
+    this.elRolagem.addEventListener('pointermove', (evento) => { if (pega !== null) arrastar(evento); });
+    ['pointerup', 'pointercancel'].forEach((tipo) => {
+      this.elRolagem.addEventListener(tipo, () => { pega = null; });
+    });
+  }
+
+  /** No máximo uma atualização por quadro: o treino rápido escreve centenas de linhas nele. */
+  agendarRolagemDoLog() {
+    if (this.quadroDaRolagem) return;
+    this.quadroDaRolagem = requestAnimationFrame(() => {
+      this.quadroDaRolagem = null;
+      this.atualizarRolagemDoLog();
+    });
+  }
+
+  atualizarRolagemDoLog() {
+    const { scrollLeft, scrollWidth, clientWidth } = this.elLog;
+    const sobra = scrollWidth - clientWidth;
+    this.elRolagem.hidden = sobra <= 1;
+    if (this.elRolagem.hidden) return;
+    const largura = this.elTrilho.clientWidth;
+    const polegar = Math.max(48, (largura * clientWidth) / scrollWidth);
+    const posicao = Math.min(1, Math.max(0, scrollLeft / sobra)) * (largura - polegar);
+    this.elPolegar.style.width = `${polegar}px`;
+    this.elPolegar.style.transform = `translateX(${posicao}px)`;
   }
 
   /** Seletor de abas: clique, e setas ← → entre elas (o padrão WAI-ARIA de abas). */
@@ -118,6 +254,20 @@ export class PainelAlgoritmo {
         vizinha.focus();
       });
     });
+  }
+
+  /**
+   * O nome do passo atual fica ao lado das abas; no celular, onde ali ele sairia cortado,
+   * vai para uma faixa própria embaixo da janela do log.
+   */
+  posicionarPista() {
+    const celular = window.matchMedia?.(TELA_DE_CELULAR);
+    if (!celular) return;
+    const linhaDasAbas = this.container.querySelector('.abas');
+    const painelDasAbas = this.container.querySelector('.painel-abas');
+    const posicionar = () => (celular.matches ? painelDasAbas : linhaDasAbas).appendChild(this.elPista);
+    celular.addEventListener('change', posicionar);
+    posicionar();
   }
 
   /** Mostra uma aba ('algoritmo' ou 'log') e esconde a outra. */
@@ -144,7 +294,11 @@ export class PainelAlgoritmo {
       const item = document.createElement('li');
       item.className = 'pseudo-linha';
       item.dataset.chave = linha.chave;
-      item.textContent = linha.texto;
+      // O recuo vai para o CSS (--recuo, em caracteres), e não em espaços no texto: assim a
+      // linha que quebra continua alinhada, com a continuação um pouco mais para dentro.
+      const recuo = linha.texto.match(/^ */)[0].length;
+      item.style.setProperty('--recuo', String(recuo));
+      item.append(...montarLinhaDePseudocodigo(linha.texto.slice(recuo)));
       this.elPseudo.appendChild(item);
     });
   }
@@ -166,19 +320,34 @@ export class PainelAlgoritmo {
    * Percorre as linhas `chaves` na ordem em que o algoritmo as executou, `msPorLinha` em cada
    * uma, e termina acesa na última. Com `msPorLinha` <= 0 (ou uma linha só) acende direto a
    * última: é o caso do treino rápido, em que não haveria tempo de ler nada.
+   *
+   * `aoAcender(chave, i)` é chamado a cada linha acesa e `aoTerminar()` depois da última: é
+   * assim que o passo a passo dos atos sincroniza o gráfico com a linha que está rodando.
+   * `pararAnimacao()` cancela os dois; quem passou os ganchos cuida do que ficou pendente.
    */
-  animarLinhas(chaves, msPorLinha) {
+  animarLinhas(chaves, msPorLinha, { aoAcender = null, aoTerminar = null } = {}) {
     this.pararAnimacao();
-    if (!chaves.length) return;
+    if (!chaves.length) {
+      aoTerminar?.();
+      return;
+    }
     if (msPorLinha <= 0 || chaves.length === 1) {
+      chaves.forEach((chave, i) => aoAcender?.(chave, i));
       this.acenderLinha(chaves[chaves.length - 1]);
+      aoTerminar?.();
       return;
     }
     let i = 0;
     const proxima = () => {
       this.acenderLinha(chaves[i]);
+      aoAcender?.(chaves[i], i);
       i += 1;
-      this.temporizador = i < chaves.length ? setTimeout(proxima, msPorLinha) : null;
+      if (i < chaves.length) {
+        this.temporizador = setTimeout(proxima, msPorLinha);
+      } else {
+        this.temporizador = null;
+        aoTerminar?.();
+      }
     };
     proxima();
   }
@@ -191,6 +360,7 @@ export class PainelAlgoritmo {
   limparLog() {
     this.linhasLog = [];
     this.elLog.innerHTML = '';
+    this.agendarRolagemDoLog();
   }
 
   adicionarLog(texto, classe = '') {
@@ -205,6 +375,7 @@ export class PainelAlgoritmo {
     }
     this.logColado = true;
     this.rolarLogParaOFim();
+    this.agendarRolagemDoLog();
   }
 
   /** Equação do hiperplano com os números de agora, em LaTeX. */
@@ -275,7 +446,7 @@ export function linhaLogDiscreto(passo) {
 
 /**
  * Uma linha de log para o Adaline, cujo erro é contínuo e medido antes da ativação. O alvo
- * é bipolar (−1 para a classe 0, +1 para a classe 1), como no Marco 2.
+ * é bipolar (−1 para a classe 0, +1 para a classe 1).
  */
 export function linhaLogContinuo(passo) {
   const x = `(${passo.x.map((v) => v.toFixed(0)).join(',')})`;

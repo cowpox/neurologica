@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#00864a">
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 
-  <!-- Tema aplicado ANTES da primeira pintura (Decisão 11 da demo): se isto virasse um
+  <!-- Tema aplicado ANTES da primeira pintura: se isto virasse um
        módulo carregado no fim da página, o navegador pintaria a tela clara primeiro e só
        depois trocaria para a escura. Script bloqueante de propósito, sem dependências. -->
   <script>
@@ -67,7 +67,7 @@
   </defs>
 </svg>
 
-<!-- ============================ tela de carregamento ============================ -->
+<!-- tela de carregamento -->
 <!-- "O caderno abre": órbita riscada à mão, mira e o neurônio desenhado traço a
      traço. A animação está em js/carregamento.js. -->
 <div id="carregamento" class="carregamento">
@@ -146,7 +146,7 @@
 <!-- Atalho de teclado: aparece só quando recebe foco (Tab), e pula o cabeçalho. -->
 <a class="pular-conteudo" href="#ato1">Pular para o conteúdo</a>
 
-<!-- ================================== cabeçalho ================================= -->
+<!-- cabeçalho -->
 <header class="cabecalho">
   <div class="cabecalho-interno">
     <a class="marca" href="#topo">
@@ -200,7 +200,7 @@
 
 <main id="topo">
 
-  <!-- =================================== hero =================================== -->
+  <!-- hero -->
   <section class="hero">
     <!-- Arte do topo, na faixa livre à direita do texto: o quadrado do XOR dentro de uma
          órbita, uma reta tentando separá-lo (e falhando), e o neurônio que a traçou.
@@ -246,7 +246,7 @@
     </svg>
 
     <div class="envelope hero-interno">
-      <p class="hero-etiqueta" data-revelar>Trabalho final · Redes Neurais I · UEL</p>
+      <p class="hero-etiqueta" data-revelar>Trabalho final · Redes Neurais I · Prof. Davi Pereira dos Santos · UEL</p>
       <h1 class="hero-titulo" data-revelar>
         Um neurônio aprende traçando <span class="marca-texto">uma reta</span>.<br>
         <span class="hero-enfase">O problema é quando uma reta não basta.</span>
@@ -303,7 +303,7 @@
     </div>
   </section>
 
-  <!-- ============================ mapa das perguntas ============================= -->
+  <!-- mapa das perguntas -->
   <section class="secao secao--tom secao--decorada mapa" id="perguntas" aria-labelledby="titulo-perguntas">
     <div class="envelope">
       <div class="secao-cabecalho" data-revelar>
@@ -347,7 +347,7 @@
     </div>
   </section>
 
-  <!-- ================================== ato 1 =================================== -->
+  <!-- ato 1 -->
   <section class="secao secao--decorada" id="ato1" aria-labelledby="titulo-ato1">
     <div class="envelope">
       <div class="secao-cabecalho" data-revelar>
@@ -415,7 +415,7 @@
     </div>
   </section>
 
-  <!-- ================================== ato 2 =================================== -->
+  <!-- ato 2 -->
   <section class="secao secao--tom secao--decorada" id="ato2" aria-labelledby="titulo-ato2">
     <div class="envelope">
       <div class="secao-cabecalho" data-revelar>
@@ -508,7 +508,7 @@
     </div>
   </section>
 
-  <!-- ================================== ato 3 =================================== -->
+  <!-- ato 3 -->
   <section class="secao secao--decorada" id="ato3" aria-labelledby="titulo-ato3">
     <!-- Faixa de borda a borda: duas retas paralelas que atravessam a tela inteira e recortam
          a faixa que contém os pontos cheios (o XOR). Duas versões do mesmo desenho: mais
@@ -598,7 +598,7 @@
           <li>
             <p class="passo-titulo">Por isso, funções suaves</p>
             <div class="passo-formula" data-tex="\begin{gathered} \sigma' = \sigma(1-\sigma) \\ \tanh' = 1-\tanh^2 \\ \mathrm{ReLU}' = \begin{cases}1 &amp; z>0\\ 0 &amp; z<0\end{cases} \end{gathered}" data-tex-bloco></div>
-            <p>Sigmoide, tanh, ReLU e as outras funções da lista abaixo são <strong>não lineares e diferenciáveis</strong>. Diferem entre si em três aspectos: o intervalo de valores que produzem, o grau de saturação nas extremidades e a rapidez com que a rede converge.</p>
+            <p>Sigmoide, tanh, ReLU e as outras funções da lista abaixo, menos o degrau e a linear, são <strong>não lineares e diferenciáveis</strong>. Diferem entre si em três aspectos: o intervalo de valores que produzem, o grau de saturação nas extremidades e a rapidez com que a rede converge.</p>
           </li>
         </ol>
       </div>
@@ -618,10 +618,10 @@
         <p class="convite">
           <span class="convite-rotulo">O problema</span>
           O laboratório abre no XOR com <strong>1 neurônio</strong>: ele falha de novo.
-          Troque para a <strong>rede 2-2-1</strong>. Ela começa com a sigmoide e
-          <strong>η = 0,1</strong>, e também não resolve: o erro estagna, a rede
-          sorteia pesos novos, estagna de novo e interrompe o treino. Mude a ativação e o η até as
-          duas retas recortarem o XOR.
+          Troque para a <strong>rede 2-2-1</strong>. Ela começa com a ativação
+          <strong>Linear</strong> e <strong>η = 0,1</strong>, e também não resolve: o erro
+          estagna, a rede sorteia pesos novos, estagna de novo e interrompe o treino. Mude a
+          ativação e o η até as duas retas recortarem o XOR.
         </p>
       </div>
 
@@ -633,15 +633,19 @@
       <div class="cartao-destaque" data-revelar>
         <h3>Quando o treino trava, e por que isso também responde à Q5</h3>
         <p>
-          Com apenas dois neurônios ocultos, cerca de uma em cada cinco inicializações com a
-          sigmoide não sai do lugar: é um
-          <strong>mínimo local</strong>.
+          Com a sigmoide e η = 0,1, os passos são pequenos: o erro cai devagar demais, e a
+          rede reinicia até desistir, com qualquer semente da lista.
         </p>
         <p>
-          O gradiente descendente desce a encosta que está sob os
-          pés, e nada garante que essa encosta leva ao fundo do vale. Quando isso acontece, a rede detecta a estagnação e sorteia pesos novos; você vê o reinício na
-          curva de erro e no log. Com um terceiro neurônio oculto, quase toda inicialização
-          converge.
+          Com passos maiores, o ponto de partida também faz diferença. Algumas inicializações
+          caem num <strong>platô</strong>: os neurônios saturam, o gradiente quase some e o
+          erro praticamente para de cair.
+        </p>
+        <p>
+          O gradiente descendente desce a encosta que está sob os pés, e nada garante que ela
+          leva a uma solução. Quando o erro cai devagar demais, a rede sorteia pesos novos;
+          você vê o reinício na curva de erro e no log. Com um terceiro neurônio oculto, quase
+          toda inicialização converge.
         </p>
       </div>
 
@@ -661,7 +665,7 @@
     </div>
   </section>
 
-  <!-- ============================= laboratório livre ============================ -->
+  <!-- laboratório livre -->
   <section class="secao secao--tom secao--decorada" id="laboratorio" aria-labelledby="titulo-laboratorio">
     <div class="envelope">
       <div class="secao-cabecalho" data-revelar>
@@ -692,7 +696,7 @@
             <summary class="gaveta-resumo">
               <span class="gaveta-seta" aria-hidden="true"></span>
               <span class="desafio-titulo">Duas gaussianas</span>
-              <span class="desafio-nivel">aquecimento</span>
+              <span class="desafio-nivel">fácil</span>
             </summary>
             <p class="desafio-corpo">
               Duas nuvens bem separadas: uma reta basta. Até o <strong>Perceptron</strong>
@@ -717,7 +721,7 @@
               1418. Com duas camadas de 6 e ReLU (η = 2), na época 65.
             </p>
             <div class="desafio-acoes">
-              <button type="button" class="botao-secundario botao-aplicar" data-parametros='{"problema":"classificacao","dataset":"circulo","modo":"mlp","camadas":[2],"ativacao":"gelu","taxa":5,"velocidade":3}'>Aplicar parâmetros</button>
+              <button type="button" class="botao-secundario botao-aplicar" data-parametros='{"problema":"classificacao","dataset":"circulo","modo":"mlp","camadas":[2],"ativacao":"gelu","taxa":5,"velocidade":1}'>Aplicar parâmetros</button>
             </div>
           </details>
           <details class="gaveta desafio">
@@ -733,7 +737,7 @@
               não serve. Com <strong>3</strong>, tanh e η = 2, resolve na época 662; com 6, na 103.
             </p>
             <div class="desafio-acoes">
-              <button type="button" class="botao-secundario botao-aplicar" data-parametros='{"problema":"classificacao","dataset":"quadrantes","modo":"mlp","camadas":[2],"ativacao":"swish","taxa":5,"velocidade":3}'>Aplicar parâmetros</button>
+              <button type="button" class="botao-secundario botao-aplicar" data-parametros='{"problema":"classificacao","dataset":"quadrantes","modo":"mlp","camadas":[2],"ativacao":"swish","taxa":5,"velocidade":1}'>Aplicar parâmetros</button>
             </div>
           </details>
           <details class="gaveta desafio">
@@ -751,7 +755,7 @@
               ReLU na 320.
             </p>
             <div class="desafio-acoes">
-              <button type="button" class="botao-secundario botao-aplicar" data-parametros='{"problema":"classificacao","dataset":"luas","modo":"mlp","camadas":[2,1],"ativacao":"tanh","taxa":3,"velocidade":3}'>Aplicar parâmetros</button>
+              <button type="button" class="botao-secundario botao-aplicar" data-parametros='{"problema":"classificacao","dataset":"luas","modo":"mlp","camadas":[2,1],"ativacao":"tanh","taxa":3,"velocidade":1}'>Aplicar parâmetros</button>
             </div>
           </details>
           <details class="gaveta desafio">
@@ -767,7 +771,7 @@
               (η = 5), na época 5888; com ReLU (η = 2), na 4556.
             </p>
             <div class="desafio-acoes">
-              <button type="button" class="botao-secundario botao-aplicar" data-parametros='{"problema":"classificacao","dataset":"xadrez","modo":"mlp","camadas":[6,6,6],"ativacao":"gelu","taxa":3,"velocidade":8}'>Aplicar parâmetros</button>
+              <button type="button" class="botao-secundario botao-aplicar" data-parametros='{"problema":"classificacao","dataset":"xadrez","modo":"mlp","camadas":[6,6,6],"ativacao":"gelu","taxa":3,"velocidade":3}'>Aplicar parâmetros</button>
             </div>
           </details>
           <details class="gaveta desafio">
@@ -783,7 +787,7 @@
               camadas de 4 e tanh (η = 5), na época 2065; com três camadas de 6, na 1053.
             </p>
             <div class="desafio-acoes">
-              <button type="button" class="botao-secundario botao-aplicar" data-parametros='{"problema":"classificacao","dataset":"yinyang","modo":"mlp","camadas":[4,4],"ativacao":"elu","taxa":5,"velocidade":8}'>Aplicar parâmetros</button>
+              <button type="button" class="botao-secundario botao-aplicar" data-parametros='{"problema":"classificacao","dataset":"yinyang","modo":"mlp","camadas":[4,4],"ativacao":"elu","taxa":5,"velocidade":3}'>Aplicar parâmetros</button>
             </div>
           </details>
           <details class="gaveta desafio">
@@ -800,20 +804,18 @@
               resolveram (η = 5: época 3721).
             </p>
             <div class="desafio-acoes">
-              <button type="button" class="botao-secundario botao-aplicar" data-parametros='{"problema":"classificacao","dataset":"espiral","modo":"mlp","camadas":[6,6,6],"ativacao":"tanh","taxa":3,"velocidade":8}'>Aplicar parâmetros</button>
+              <button type="button" class="botao-secundario botao-aplicar" data-parametros='{"problema":"classificacao","dataset":"espiral","modo":"mlp","camadas":[6,6,6],"ativacao":"tanh","taxa":3,"velocidade":3}'>Aplicar parâmetros</button>
             </div>
           </details>
         </div>
         <p class="desafios-nota">
-          Medido com a semente 42 e o reinício automático desligado. As redes menores vêm de
-          uma busca em ordem de tamanho (de 1 a 6 neurônios por camada), com as 7 ativações e
-          η de 0,5 a 5, até 20 000 épocas.
+          Medido com a semente 42 e o reinício automático desligado.
         </p>
       </div>
     </div>
   </section>
 
-  <!-- =============================== resumo final =============================== -->
+  <!-- resumo final -->
   <section class="secao secao--decorada" id="resumo" aria-labelledby="titulo-resumo">
     <div class="envelope">
       <div class="secao-cabecalho" data-revelar>
@@ -858,6 +860,10 @@
       <p>Adriano Lúcio Uchôa Brandão</p>
       <p>Heitor Oliveira Nunes</p>
       <p>Herik Daurizio Ricardo</p>
+    </div>
+    <div class="rodape-coluna">
+      <h4>Professor</h4>
+      <p>Davi Pereira dos Santos</p>
     </div>
   </div>
 </footer>

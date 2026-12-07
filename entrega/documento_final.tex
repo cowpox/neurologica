@@ -5,6 +5,8 @@
 \usepackage{indentfirst}
 \usepackage{graphicx}
 \usepackage{array}
+\usepackage{booktabs}
+\usepackage[tableposition=top,skip=6pt]{caption}
 \usepackage{geometry}
 \usepackage{fancyhdr}
 \usepackage{csquotes}
@@ -16,8 +18,9 @@
 \setlist{nosep,leftmargin=*}
 \usepackage{hyperref}
 \usepackage{xurl}
-\usepackage[style=numeric,sorting=nyt]{biblatex}
+\usepackage[backend=bibtex,style=numeric,sorting=nyt]{biblatex}
 \addbibresource{referencias.bib}
+\AtBeginBibliography{\raggedright}
 
 \geometry{
     a4paper,
@@ -34,7 +37,7 @@
     \parbox[c]{0.60\textwidth}{%
         \noindent{\large \textbf{NeuroLógica}}\\[2pt]
         {\small \textbf{Disciplina:} Redes Neurais I}\\[1pt]
-        {\small \textbf{Professor:} Davi Pereira dos Santos}%
+        {\small \textbf{Professor:} Dr. Davi Pereira dos Santos}%
     }%
 }
 
@@ -64,30 +67,31 @@
 
 \begin{itemize}
     \item \textbf{Integrantes:} Adriano Lúcio Uchôa Brandão, Herik Daurizio Ricardo, Heitor Oliveira Nunes
-    \item \textbf{Disciplina:} Redes Neurais I, Universidade Estadual de Londrina (UEL)
-    \item \textbf{Professor:} Davi Pereira dos Santos
-    \item \textbf{Nome do projeto:} NeuroLógica
-    \item \textbf{Questões orientadoras respondidas:} Q2, Q5 e Q4, nessa ordem no site
+    \item \textbf{Questões orientadoras respondidas:} Q2 (por que o Perceptron não resolve todo
+    tipo de problema preditivo), Q5 (como o gradiente descendente encontra uma solução) e Q4 (por
+    que existem diferentes funções de ativação), nessa ordem no site
     \item \textbf{Repositório:} \url{https://github.com/cowpox/neurologica} (público)
     \item \textbf{Site:} \url{https://neurologica.vercel.app/}
 \end{itemize}
 
 \section{Explicação intuitiva}
 
-Um neurônio artificial aprende traçando uma reta. Ele soma as entradas, cada uma
-multiplicada por um peso, acrescenta um viés e decide: liga ou não liga. Essa soma define uma
-reta. Treinar é mover essa reta, pouco a pouco, até ela separar as duas classes do problema.
+Um neurônio artificial aprende traçando uma reta. Ele multiplica cada entrada por um peso,
+soma os resultados com um viés e decide entre duas saídas, 1 ou 0. Os pontos em que essa soma
+vale zero formam uma reta, a fronteira de decisão: de um lado o neurônio responde 1, do outro
+responde 0. Treinar é mover essa reta, aos poucos, até que ela separe as duas classes do
+problema.
 
 O NeuroLógica usa as sete portas lógicas (AND, OR, NOT, NAND, NOR, XOR e XNOR) para contar
-essa história em três atos, um por pergunta orientadora. No Ato 1, o Perceptron só corrige os
-pesos quando erra. Ele resolve cinco das sete portas, mas trava no XOR e no XNOR: não existe
-reta que separe esses dois casos (Q2). No Ato 2, o Adaline corrige os pesos sempre, mesmo
-quando já acerta. Isso é o gradiente descendente em ação (Q5). No Ato 3, uma pequena rede
-dobra o espaço até o XOR virar separável por uma única reta. Isso só funciona porque a
-ativação de cada neurônio não é linear (Q4).
-
-A ideia central, repetida nos três atos: a rede não resolve um problema difícil. Ela
-transforma o problema difícil em um problema fácil, uma camada de cada vez.
+essa história em três atos, cada um dedicado a uma questão orientadora. No Ato 1, o
+Perceptron corrige os pesos apenas quando erra a classe. Ele resolve cinco das sete portas,
+mas não o XOR nem o XNOR, porque nenhuma reta separa as classes dessas duas portas (Q2). No
+Ato 2, o Adaline mede o erro antes da decisão e, por isso, sabe o quanto errou e em que
+direção. Cada correção é um passo de gradiente descendente, que continua mesmo depois de
+todos os pontos estarem corretos (Q5). No Ato 3, uma rede com dois neurônios ocultos traça
+duas retas e as combina, o que basta para separar o XOR. Para treinar essa camada, o erro
+precisa voltar da saída até os neurônios ocultos, o que exige uma função de ativação não
+linear e diferenciável (Q4).
 
 \section{Referencial teórico}
 
@@ -97,14 +101,14 @@ fixos, escolhidos à mão: o NAND, por exemplo, exigia dois neurônios (AND segu
 Perceptron de Rosenblatt~\cite{rosenblatt1958perceptron} aprende os próprios pesos a partir de
 exemplos:
 $$z = \vec w \cdot \vec x + b, \qquad \hat y = \text{degrau}(z), \qquad w \leftarrow w + \eta\,(y-\hat y)\,x.$$
-Com pesos aprendidos, um único neurônio já resolve o NAND. O algoritmo só corrige quando erra
-a classe. Por isso ele para na primeira reta que zera o erro de treino, mesmo encostada num
-ponto, como mostramos na seção de aprendizados.
+Com pesos aprendidos, um único neurônio já resolve o NAND. O algoritmo corrige apenas quando erra
+a classe. Por isso ele para na primeira reta que zera o erro de treino, mesmo que ela passe sobre um
+ponto ou muito próxima dele, como mostramos na seção de aprendizados.
 
 \smallskip
 \textbf{Adaline e o gradiente descendente (Q5).} O Adaline de Widrow e
-Hoff~\cite{widrowhoff1960adaline} usa o erro de antes da ativação, $y - z$, não o erro de
-depois:
+Hoff~\cite{widrowhoff1960adaline} usa o erro anterior à ativação, $y - z$, e não o posterior
+a ela:
 $$w \leftarrow w + \eta\,(y - z)\,x.$$
 Esse é um passo de gradiente descendente sobre o erro quadrático $E = \tfrac12\sum (y-z)^2$.
 Por isso o Adaline é, na prática, uma regressão linear usada como classificador. Ele continua
@@ -113,75 +117,74 @@ quadrático ainda não é zero.
 
 \smallskip
 \textbf{Por que uma reta não basta (Q2 e Q4).} Minsky e
-Papert~\cite{minskypapert1969perceptrons} provaram que um único neurônio só resolve
+Papert~\cite{minskypapert1969perceptrons} provaram que um único neurônio resolve apenas
 problemas linearmente separáveis. O XOR não é um deles. A solução de Rumelhart, Hinton e
 Williams~\cite{rumelhart1986backprop} é empilhar neurônios em camadas, com
-\textit{backpropagation}. No site, XOR = AND(OR, NAND): os dois neurônios escondidos criam
-um espaço novo onde uma última reta resolve tudo. Para isso funcionar, a ativação de cada
+\textit{backpropagation}. No site, XOR = AND(OR, NAND): os dois neurônios ocultos criam
+um novo espaço, no qual uma última reta separa as classes. Para isso funcionar, a ativação de cada
 neurônio precisa ser não linear e diferenciável. Essa dupla exigência explica por que
-sigmoide, tangente hiperbólica e ReLU existem lado a lado, cada uma com vantagens e problemas
+sigmoide, tangente hiperbólica e ReLU coexistem, cada uma com vantagens e problemas
 próprios. O teorema da aproximação universal~\cite{cybenko1989approximation,hornik1991universal}
 garante que a solução existe, mas não garante que o treino a encontra: a rede do Ato 3 tem
 mínimos locais reais e precisa de reinícios automáticos.
 
-\section{Conjunto de dados}
+\section{Conjunto de dados e implementação}
 
-Não há um conjunto de dados externo. O dado do projeto são as sete portas lógicas
-booleanas, cada uma com até quatro exemplos e rótulo conhecido pela própria tabela-verdade.
-A escolha é proposital: é o menor problema visualizável em 2D, com solução exata conhecida
-de antemão, e separa os casos que um único neurônio resolve dos que exigem uma rede. O
-laboratório livre do site soma seis conjuntos sintéticos de classificação 2D (círculo, XOR
-em quadrantes, duas gaussianas, espiral, meias-luas e xadrez), para quem quiser ir além das
-sete portas.
+Não há um conjunto de dados externo. Os dados são as sete portas lógicas, cada uma com até
+quatro exemplos e rótulo definido pela tabela-verdade: é o menor problema visualizável em 2D,
+com solução conhecida, e separa os casos que um único neurônio resolve dos que exigem uma
+rede. O laboratório livre acrescenta sete conjuntos sintéticos de 200 pontos (duas
+gaussianas, círculo, XOR em quadrantes, duas meias-luas, xadrez, yin-yang e espiral dupla).
 
-\section{Disponibilização da implementação}
-
-O código está publicado e é público, em \url{https://github.com/cowpox/neurologica}. O
-repositório tem duas partes: \texttt{prototipos/}, os quatro marcos do projeto em Python, e
-\texttt{docs/}, o site em HTML, CSS e JavaScript puro, publicado no Vercel em
-\url{https://neurologica.vercel.app/}. A pasta \texttt{testes/} confere, com mais de 300
-verificações automáticas, se o JavaScript do site reproduz os mesmos números dos protótipos
-em Python.
+O repositório público (\url{https://github.com/cowpox/neurologica}) reúne os protótipos em
+Python (\texttt{prototipos/}), o site em HTML, CSS e JavaScript (\texttt{docs/}), publicado no
+Vercel, e mais de 300 verificações automáticas (\texttt{testes/}) de que o site reproduz os
+números dos protótipos.
 
 \section{Aplicação e relevância atual}
 
-Perceptron, Adaline e MLP com \textit{backpropagation} são a base conceitual de toda rede
-profunda em uso hoje. O mesmo raciocínio do projeto (uma reta que separa classes, um passo
-de gradiente que reduz um erro, camadas que dobram o espaço) é o raciocínio por trás de
-redes muito maiores. A chamada \enquote{hipótese da variedade} torna essa ponte concreta:
-dados reais de alta dimensão, como uma foto, não preenchem o espaço em que vivem. Eles se
-concentram perto de superfícies de dimensão bem menor, e cada camada de uma rede pode ser
-lida como uma deformação desse espaço até essas superfícies ficarem separáveis. É o que o
-Ato 3 mostra em miniatura, com apenas quatro pontos.
+Perceptron, Adaline e MLP com \textit{backpropagation} são a base conceitual das redes
+profundas atuais. Segundo a \enquote{hipótese da variedade}, dados reais de alta dimensão,
+como fotografias, concentram-se perto de superfícies de dimensão muito menor, e cada camada de
+uma rede pode ser entendida como uma deformação do espaço até que essas superfícies se tornem
+separáveis. O Ato 3 mostra esse processo em miniatura, com apenas quatro pontos.
 
-\section{Estratégias para a apresentação ser compreendida pela turma}
+\section{Estratégias para a compreensão da turma}
 
-A estratégia central é o próprio site: feito para a turma mexer ao vivo, via QR code, não só
-para ser assistido. Cada ato propõe um desafio antes de qualquer explicação, por exemplo:
-\enquote{treine o Perceptron nas sete portas e descubra quais ele resolve}. Conquistas e
-pistas progressivas recompensam quem tenta sozinho antes de ler a resposta. A progressão
-também é deliberada: o site mostra o Perceptron falhar e o Adaline quase resolver antes de
-introduzir a rede, sempre com a mesma pergunta guia (\enquote{por que a reta pega esse ponto
-e não aquele?}). Como plano B, se o site falhar na apresentação, os protótipos em Python
-rodam localmente, com um modo \texttt{--comparar} que mostra o Perceptron e o Adaline lado a
-lado.
+A apresentação, em 26 de novembro, durou cerca de 30 minutos e foi conduzida por Herik e
+Adriano, tendo o site como apoio. A turma o acessou pelo celular, por um QR code, e
+experimentou os desafios. Usamos três estratégias: (i) seguir a ordem histórica, do Perceptron
+(1958) ao Adaline (1960) e ao \textit{backpropagation} (1986), de modo que cada ato parte do
+limite do anterior; (ii) propor um desafio por ato, com pistas progressivas e conquistas; e
+(iii) manter visíveis a fronteira de decisão, a equação com os pesos atuais e a curva de erro.
+O site funcionou durante toda a apresentação, e a turma considerou a exposição informativa
+pela sequência lógica e histórica e pela possibilidade de ver e manipular os modelos.
 
 \section{Histórico do desenvolvimento}
 
-\begin{itemize}
-    \item \textbf{04/09:} escolha do tema, uma animação de um neurônio ajustando retas para
-    resolver portas lógicas.
-    \item \textbf{06/09:} o projeto ganha nome (NeuroLógica), a pesquisa de trabalhos
-    relacionados confirma o tema, e o grupo decide trabalhar em duas fases: primeiro Python,
-    depois o site.
-    \item \textbf{06--07/09:} Marco 1 (Perceptron), validado nas cinco portas separáveis.
-    \item \textbf{09--12/10:} Marco 2 (Adaline); o Heitor entra no grupo, que fecha em três
-    pessoas.
-    \item \textbf{04/11:} apresentação intermediária pedida pelo professor.
-    \item \textbf{10--20/11:} Marcos 3 e 4 (XOR e MLP) concluídos; o site inteiro é
-    implementado e publicado no Vercel.
-    \item \textbf{20--25/11:} revisão final, este documento e ensaio da apresentação.
-\end{itemize}
+O projeto foi desenvolvido em duas fases: primeiro validamos cada algoritmo em protótipos
+Python, depois portamos a lógica já conferida para o site (Tabela~\ref{tab:historico}).
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Cronologia aproximada do projeto, em 2026.}
+    \label{tab:historico}
+    \begin{tabular}{@{}l>{\raggedright\arraybackslash}p{13cm}@{}}
+        \toprule
+        Data & Etapa \\
+        \midrule
+        04--06/09 & Tema, questões orientadoras, nome e pesquisa de trabalhos relacionados. \\
+        06--07/09 & Marco 1: Perceptron nas cinco portas linearmente separáveis. \\
+        fim de 09 & Entrada do Heitor; o grupo passa a ter três integrantes. \\
+        09--12/10 & Marco 2 (Adaline) e Marco 3 (falha do neurônio único no XOR e no XNOR). \\
+        04/11 & Apresentação intermediária pedida pelo professor. \\
+        10--20/11 & Marco 4 (rede com \textit{backpropagation}); site implementado e publicado no Vercel. \\
+        20--25/11 & Revisão do site, redação deste documento e ensaio da apresentação. \\
+        26/11 & Apresentação final para a turma. \\
+        \bottomrule
+    \end{tabular}
+\end{table}
 
 \section{Relatos sobre a vivência de cada integrante}
 
@@ -220,71 +223,59 @@ independentes. Não houve divisão de tarefas nem reaproveitamento de código en
 \section{Aprendizados obtidos e sugestões para o futuro}
 
 \textbf{O Perceptron não maximiza margem.} Em várias portas (OR, NOT, NAND, NOR), a reta
-final termina encostada num ponto. Não é erro: o algoritmo só corrige quando erra, e para na
-primeira reta que zera o erro de treino, sem noção de margem de segurança. Provamos que só
+final termina sobre um ponto ou muito próxima dele. Isso não é um erro: o algoritmo corrige apenas quando erra e para na
+primeira reta que zera o erro de treino, sem noção de margem de segurança. Provamos que apenas
 pontos da classe positiva podem tocar essa reta.
 
 \smallskip
 \textbf{Ruído de ponto flutuante pode decidir a convergência.} Com pesos iniciais zero, um
-ponto do AND caiu repetidas vezes exatamente sobre a fronteira de decisão. Refeita a conta à
-mão, com aritmética exata, a convergência real acontece duas épocas depois da que o
+ponto do AND caiu repetidas vezes exatamente sobre a fronteira de decisão. Refeito o cálculo
+manualmente, com aritmética exata, a convergência real acontece duas épocas depois da que o
 \texttt{float64} reportava. A correção foi adicionar uma tolerância numérica na comparação
 com zero.
 
 \smallskip
 \textbf{O Adaline é uma regressão linear usada como classificador.} Isso explica por que ele
 continua ajustando os pesos mesmo depois de acertar tudo, e por que, no XOR, o melhor ajuste
-linear possível é a constante zero: um modelo que não decide nada. O limite está em o modelo
+linear possível é a constante zero: um modelo incapaz de distinguir as classes. O limite está em o modelo
 ser linear, não no gradiente descendente.
 
 \smallskip
 \textbf{Portabilidade numérica entre Python e JavaScript não é trivial.} Motores diferentes
 de JavaScript não garantem o mesmo resultado, bit a bit, para funções como exponencial e
-tangente hiperbólica. A solução foi reimplementar essas funções só com operações que o
+tangente hiperbólica. A solução foi reimplementar essas funções somente com operações que o
 padrão IEEE-754 garante idênticas em qualquer motor.
 
 \smallskip
-\textbf{Sugestões para o futuro.} Decidir mais cedo quem cuida de cada frente evitaria
-realocações de tarefa no meio do projeto. Registrar cada decisão técnica num documento
+\textbf{Sugestões para o futuro.} Decidir mais cedo o responsável por cada frente evitaria
+realocações de tarefas durante o projeto. Registrar cada decisão técnica num documento
 próprio, no formato demanda, opções, escolha e motivo, ajudou a reconstituir o raciocínio
-meses depois e vale recomendar a outros grupos.
+meses depois, e recomendamos a prática a outros grupos.
 
-\section{Ilustrações, links e referências}
+\section{Links e trabalhos relacionados}
 
-\begin{itemize}
-    \item \textbf{Site interativo:} \url{https://neurologica.vercel.app/}
-    \item \textbf{Repositório público:} \url{https://github.com/cowpox/neurologica}
-\end{itemize}
+O projeto situa-se entre duas ferramentas semelhantes. O TensorFlow
+Playground~\cite{smilkov2017playground} é um ambiente genérico de experimentação, sem portas
+lógicas nem equação do hiperplano visível. O Perceptron Educational
+Lab~\cite{vlabs2016perceptron} é o mais próximo do nosso escopo, mas cobre apenas três portas
+e não inclui o Adaline. O NeuroLógica cobre as sete portas do curso, relaciona-as ao neurônio
+de McCulloch-Pitts e mostra a progressão do Perceptron ao Adaline e à MLP pelo gradiente
+descendente.
 
-\smallskip
+\section{Sugestões para turmas futuras}
 
-% TODO: inserir capturas de tela do site (Ato 1, Ato 2, Ato 3 e laboratório livre),
-% geradas a partir do site publicado, em entrega/fig/, e descomentar os blocos abaixo.
-%
-% \begin{figure}[H]
-%     \centering
-%     \includegraphics[width=0.8\textwidth]{fig/screenshot_ato1.png}
-%     \caption{Ato 1 do site: o Perceptron treinando na porta AND.}
-%     \label{fig:ato1}
-% \end{figure}
-
-O projeto fica entre duas ferramentas parecidas. O TensorFlow
-Playground~\cite{smilkov2017playground} é um sandbox genérico, sem portas lógicas nem
-equação do hiperplano visível. O Perceptron Educational Lab~\cite{vlabs2016perceptron} é o
-mais próximo do nosso escopo, mas cobre só três portas e não tem Adaline. O diferencial do
-NeuroLógica é cobrir as sete portas do curso, ligar ao neurônio de McCulloch-Pitts, e mostrar
-a progressão Perceptron, Adaline e MLP pelo gradiente descendente.
-
-\section{Sugestões de aperfeiçoamento deste tipo de trabalho para turmas futuras}
-
-A atividade intermediária ajudou a corrigir o escopo a tempo e vale manter em turmas
-futuras. Por outro lado, a liberdade total de formato faz projetos grandes como o nosso
-crescerem até perto do prazo. Um ponto de controle obrigatório, com um recorte mínimo já
-funcionando, talvez ajude outros grupos a fechar o escopo mais cedo.
+A apresentação intermediária nos ajudou a ajustar o tamanho do projeto enquanto ainda havia
+tempo, e sugerimos mantê-la. Por outro lado, como o formato do trabalho é livre, projetos como
+o nosso tendem a crescer e a ser concluídos apenas perto do prazo. Para evitar isso, as próximas
+turmas poderiam ter uma entrega obrigatória no meio do período, na qual cada grupo apresentasse
+uma versão simples já funcionando.
 
 \section*{Declaração de uso de ferramentas generativas}
 
-Este documento foi redigido com apoio do Claude Code (Anthropic). Os números citados foram
+Em atendimento à Portaria CNPq n\textsuperscript{o} 3.004, de 16 de novembro
+de 2026~\cite{cnpq2026portaria3004}, declaramos que este documento foi redigido e revisado com
+apoio do Claude Code (Anthropic), com os modelos Claude Sonnet 5.5 e Claude Opus 5.5. Os
+números citados foram
 conferidos executando os scripts do projeto, não apenas gerados pela ferramenta. O Claude
 Code também apoiou a implementação dos protótipos em Python e do site, sempre com
 verificação manual e testes automatizados do grupo.

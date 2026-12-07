@@ -103,6 +103,117 @@ function lerInteiro(texto) {
   const valor = lerNumero(milhar);
   return valor === null ? null : Math.round(valor);
 }
+/**
+ * Campo que junta as duas coisas: digitar qualquer valor OU escolher um predefinido numa lista.
+ * O <datalist> do navegador não serve: ele filtra as sugestões pelo texto já escrito, então com
+ * o valor atual no campo só sobra uma opção. Esta lista mostra sempre todos os predefinidos.
+ *
+ * `confirmar(texto)` recebe o que o usuário digitou ou escolheu; ao terminar, o campo é
+ * reescrito com `valorAtual()`, o que também desfaz uma entrada inválida.
+ */
+function criarCampoComLista({ valores, valorAtual, formatar, inputMode, rotuloLista, confirmar }) {
+  const embrulho = document.createElement('div');
+  embrulho.className = 'campo-combo';
+
+  const entrada = document.createElement('input');
+  entrada.type = 'text';
+  entrada.inputMode = inputMode;
+  entrada.autocomplete = 'off';
+  entrada.className = 'campo-controle campo-controle--digitavel';
+  entrada.setAttribute('role', 'combobox');
+  entrada.setAttribute('aria-autocomplete', 'none');
+  entrada.setAttribute('aria-expanded', 'false');
+  entrada.value = formatar(valorAtual());
+
+  const seta = document.createElement('button');
+  seta.type = 'button';
+  seta.className = 'campo-combo-seta';
+  seta.tabIndex = -1;
+  seta.setAttribute('aria-label', rotuloLista);
+
+  const lista = document.createElement('ul');
+  lista.className = 'campo-combo-lista';
+  lista.setAttribute('role', 'listbox');
+  lista.setAttribute('aria-label', rotuloLista);
+  lista.hidden = true;
+  entrada.setAttribute('aria-controls', (lista.id = `combo-${++contadorDeListas}`));
+
+  const itens = valores.map((valor) => {
+    const item = document.createElement('li');
+    item.className = 'campo-combo-opcao';
+    item.setAttribute('role', 'option');
+    item.textContent = formatar(valor);
+    item.addEventListener('mousedown', (evento) => evento.preventDefault()); // não tira o foco do campo
+    item.addEventListener('click', (evento) => {
+      evento.preventDefault(); // o <label> do campo não deve redirecionar este clique
+      entrada.value = item.textContent;
+      fechar();
+      aplicar();
+    });
+    lista.appendChild(item);
+    return item;
+  });
+
+  let ativo = -1;
+  const destacar = (indice) => {
+    ativo = indice;
+    itens.forEach((item, i) => {
+      item.classList.toggle('campo-combo-opcao--ativa', i === ativo);
+      item.setAttribute('aria-selected', String(i === ativo));
+    });
+    if (ativo >= 0) itens[ativo].scrollIntoView({ block: 'nearest' });
+  };
+  const marcarAtual = () => {
+    const atual = formatar(valorAtual());
+    itens.forEach((item) => item.classList.toggle('campo-combo-opcao--atual', item.textContent === atual));
+  };
+  const abrir = () => {
+    if (!lista.hidden) return;
+    marcarAtual();
+    lista.hidden = false;
+    embrulho.classList.add('campo-combo--aberto');
+    entrada.setAttribute('aria-expanded', 'true');
+    destacar(-1);
+  };
+  function fechar() {
+    lista.hidden = true;
+    embrulho.classList.remove('campo-combo--aberto');
+    entrada.setAttribute('aria-expanded', 'false');
+  }
+  function aplicar() {
+    confirmar(entrada.value);
+    entrada.value = formatar(valorAtual());
+  }
+
+  seta.addEventListener('mousedown', (evento) => evento.preventDefault());
+  seta.addEventListener('click', (evento) => {
+    evento.preventDefault();
+    if (lista.hidden) { entrada.focus(); abrir(); } else fechar();
+  });
+  entrada.addEventListener('focus', () => entrada.select());
+  entrada.addEventListener('click', () => abrir());
+  entrada.addEventListener('blur', () => { fechar(); aplicar(); });
+  entrada.addEventListener('keydown', (evento) => {
+    if (evento.key === 'ArrowDown' || evento.key === 'ArrowUp') {
+      evento.preventDefault();
+      abrir();
+      const passo = evento.key === 'ArrowDown' ? 1 : -1;
+      destacar((ativo + passo + itens.length) % itens.length);
+    } else if (evento.key === 'Enter') {
+      evento.preventDefault();
+      if (!lista.hidden && ativo >= 0) entrada.value = itens[ativo].textContent;
+      fechar();
+      entrada.blur();
+    } else if (evento.key === 'Escape' && !lista.hidden) {
+      evento.preventDefault();
+      fechar();
+    }
+  });
+
+  embrulho.append(entrada, seta, lista);
+  return embrulho;
+}
+
 const plural = (n, singular, pluralTexto) => `${n} ${n === 1 ? singular : pluralTexto}`;
 
 /** Todos os laboratórios montados: iniciar um pausa os outros (cada um guarda o seu estado). */
@@ -117,15 +228,19 @@ export class Laboratorio {
       porta: 'AND',
       modo: 'perceptron',
       camadas: [2],
-      ativacao: 'tanh',
+      ativacao: 'linear',
       taxa: null,          // η inicial; null = o padrão do modo
       taxasIniciais: {},   // η inicial por modo, ao trocar de modo (ex.: { mlp: 0.1 })
       rotulos: {},         // rótulos próprios dos modos neste laboratório (ex.: '1 neurônio')
       arquiteturaEditavel: true,
       controlesExtras: false, // semente, reinício automático e máximo de épocas (laboratório livre)
       semente: 42,
-      problemas: ['portas'], // ['portas', 'classificacao'] no laboratório livre
-      dataset: 'circulo',
+      sementesProntas: null, // nos atos: lista de sementes para escolher quando o modelo é a rede
+      problemas:['portas'], // ['portas', 'classificacao'] no laboratório livre
+      dataset: 'gaussianas',
+      // "Próximo passo" em duas fases (atos): o gráfico só muda quando a linha que corrige os
+      // pesos acende no pseudocódigo. Vale nos atos e no laboratório livre.
+      passoSincronizado: true,
       ...config,
     };
     this.problema = this.config.problemas[0];
@@ -153,7 +268,12 @@ export class Laboratorio {
     // cores no momento de desenhar, então é preciso redesenhar. Sem isso, ao passar do
     // escuro para o claro com o treino parado, a reta continuava branca (e o fundo e a
     // rede com as cores antigas) até o próximo passo.
-    this.aoMudarTema = () => requestAnimationFrame(() => { if (this.treino) this.renderizar(null); });
+    // Com um passo sincronizado em andamento, redesenha o estado de ANTES do passo: o novo só
+    // aparece quando a linha de correção acender.
+    this.aoMudarTema = () => requestAnimationFrame(() => {
+      if (this.passoPendente) this.passoPendente.desenharAntes();
+      else if (this.treino) this.renderizar(null);
+    });
     document.addEventListener('neurologica:tema', this.aoMudarTema);
     this.temaDoSistema = window.matchMedia('(prefers-color-scheme: dark)');
     this.temaDoSistema.addEventListener('change', this.aoMudarTema);
@@ -320,7 +440,7 @@ export class Laboratorio {
 
   /**
    * Os dois botões (?) que explicam o mini-gráfico de cada neurônio e as linhas entre
-   * eles (pedidos desde a Decisão 7). Tinham sumido quando a rede foi reescrita como um
+   * eles. Tinham sumido quando a rede foi reescrita como um
    * SVG único, sem que os testes percebessem. Os textos descrevem as cores dos gráficos,
    * que são rosa e ciano (a paleta dos dados).
    */
@@ -466,6 +586,9 @@ export class Laboratorio {
       seletorModo.addEventListener('change', (evento) => {
         this.modo = evento.target.value;
         this.taxa = this.taxaInicial(this.modo);
+        // Nos atos o campo da semente some fora da rede: volta à inicial, para a escolha
+        // não continuar valendo escondida no outro modelo.
+        if (!this.config.controlesExtras) this.semente = this.config.semente;
         this.pausar();
         this.montarCampos();
         this.construirTreino();
@@ -507,33 +630,21 @@ export class Laboratorio {
     const digitavel = this.config.controlesExtras;
     const taxasProntas = [...new Set([...MODOS[this.modo].taxas, this.taxa])].sort((a, b) => a - b);
     let seletorTaxa;
-    let lista = null;
     if (digitavel) {
-      seletorTaxa = document.createElement('input');
-      seletorTaxa.type = 'text';
-      seletorTaxa.inputMode = 'decimal';
-      seletorTaxa.autocomplete = 'off';
-      seletorTaxa.className = 'campo-controle campo-controle--digitavel';
-      const idLista = `taxas-${++contadorDeListas}`;
-      lista = document.createElement('datalist');
-      lista.id = idLista;
-      taxasProntas.forEach((valor) => {
-        const opcao = document.createElement('option');
-        opcao.value = formatarTaxa(valor);
-        lista.appendChild(opcao);
-      });
-      seletorTaxa.setAttribute('list', idLista);
-      seletorTaxa.value = formatarTaxa(this.taxa);
-      seletorTaxa.addEventListener('change', () => {
-        const valor = lerNumero(seletorTaxa.value);
-        if (valor !== null && valor > 0 && valor <= TAXA_MAXIMA) {
+      seletorTaxa = criarCampoComLista({
+        valores: MODOS[this.modo].taxas,
+        valorAtual: () => this.taxa,
+        formatar: formatarTaxa,
+        inputMode: 'decimal',
+        rotuloLista: 'Taxas de aprendizado prontas',
+        confirmar: (texto) => {
+          const valor = lerNumero(texto);
+          if (valor === null || valor <= 0 || valor > TAXA_MAXIMA || valor === this.taxa) return;
           this.taxa = valor;
           this.pausar();
           this.construirTreino();
-        }
-        seletorTaxa.value = formatarTaxa(this.taxa);
+        },
       });
-      seletorTaxa.addEventListener('focus', () => seletorTaxa.select());
     } else {
       seletorTaxa = document.createElement('select');
       seletorTaxa.className = 'campo-controle';
@@ -556,11 +667,28 @@ export class Laboratorio {
       'O tamanho de cada correção. Pequena demais, o treino anda devagar; grande demais, os ' +
       'pesos passam do ponto e o neurônio converge para uma solução ruim, ou o erro diverge.',
     ));
-    if (lista) campoTaxa.appendChild(lista);
     this.elCampos.appendChild(campoTaxa);
     this.seletorTaxa = seletorTaxa;
 
-    if (this.config.controlesExtras) this.montarCamposExtras();
+    if (this.config.controlesExtras) {
+      this.montarCamposExtras();
+    } else if (this.config.sementesProntas && this.modo === 'mlp') {
+      const seletorSemente = document.createElement('select');
+      seletorSemente.className = 'campo-controle';
+      this.config.sementesProntas.forEach((valor) => {
+        const opcao = document.createElement('option');
+        opcao.value = String(valor);
+        opcao.textContent = String(valor);
+        seletorSemente.appendChild(opcao);
+      });
+      seletorSemente.value = String(this.semente);
+      seletorSemente.addEventListener('change', (evento) => {
+        this.semente = Number(evento.target.value);
+        this.pausar();
+        this.construirTreino();
+      });
+      this.adicionarCampoSemente(seletorSemente);
+    }
 
     // velocidade da animação
     const seletorVelocidade = document.createElement('select');
@@ -578,9 +706,20 @@ export class Laboratorio {
     this.elCampos.appendChild(this.criarCampo('Velocidade', seletorVelocidade));
   }
 
+  /** O campo "Semente" (rótulo e ajuda) em volta do controle: número no livre, lista nos atos. */
+  adicionarCampoSemente(controle) {
+    const campo = this.criarCampo('Semente', controle);
+    campo.querySelector('.campo-rotulo').appendChild(criarAjuda(
+      'Semente',
+      'O número que sorteia os pesos iniciais. A mesma semente dá sempre o mesmo treino, para ' +
+      'repetir um experimento; outra semente, outro ponto de partida.',
+    ));
+    this.elCampos.appendChild(campo);
+  }
+
   /**
    * Controles do laboratório livre: a semente do sorteio dos pesos, o reinício automático
-   * (só na rede) e o limite de épocas. O `TreinoMLP` sempre aceitou os três; a demo só não
+   * (só na rede) e o limite de épocas. O `TreinoMLP` sempre aceitou os três; só não
    * os mostrava.
    */
   montarCamposExtras() {
@@ -617,13 +756,7 @@ export class Laboratorio {
       this.pausar();
       this.construirTreino();
     });
-    const campoSemente = this.criarCampo('Semente', semente);
-    campoSemente.querySelector('.campo-rotulo').appendChild(criarAjuda(
-      'Semente',
-      'O número que sorteia os pesos iniciais. A mesma semente dá sempre o mesmo treino, para ' +
-      'repetir um experimento; outra semente, outro ponto de partida.',
-    ));
-    this.elCampos.appendChild(campoSemente);
+    this.adicionarCampoSemente(semente);
 
     if (this.modo === 'mlp') {
       const campoReinicio = this.criarCampo('Reinício automático', seletor(
@@ -633,7 +766,7 @@ export class Laboratorio {
       campoReinicio.querySelector('.campo-rotulo').appendChild(criarAjuda(
         'Reinício automático',
         'Se em 300 épocas o erro quase não cai, a rede interrompe aquela tentativa e sorteia ' +
-        'pesos novos. Desligue para ver a rede presa num mínimo local ou num platô.',
+        'pesos novos. Desligue para ver até onde uma única tentativa chega.',
       ));
       this.elCampos.appendChild(campoReinicio);
     }
@@ -643,40 +776,31 @@ export class Laboratorio {
       adaline: [50, 100, 300, 1000],
       mlp: [1000, 5000, 20000, 50000],
     }[this.modo];
-    const atual = this.maxEpocasPorModo[this.modo] ?? MODOS[this.modo].maxEpocas;
-    const campoLimite = document.createElement('input');
-    campoLimite.type = 'text';
-    campoLimite.inputMode = 'numeric';
-    campoLimite.autocomplete = 'off';
-    campoLimite.className = 'campo-controle campo-controle--digitavel';
-    const idLimites = `limites-${++contadorDeListas}`;
-    const listaLimites = document.createElement('datalist');
-    listaLimites.id = idLimites;
-    limites.forEach((v) => {
-      const opcao = document.createElement('option');
-      opcao.value = v.toLocaleString('pt-BR');
-      listaLimites.appendChild(opcao);
-    });
-    campoLimite.setAttribute('list', idLimites);
-    campoLimite.value = atual.toLocaleString('pt-BR');
-    campoLimite.addEventListener('change', () => {
-      const valor = lerInteiro(campoLimite.value);
-      if (valor !== null && valor >= 1 && valor <= EPOCAS_MAXIMAS) {
+    const limiteAtual = () => this.maxEpocasPorModo[this.modo] ?? MODOS[this.modo].maxEpocas;
+    const campoLimite = criarCampoComLista({
+      valores: limites,
+      valorAtual: limiteAtual,
+      formatar: (v) => v.toLocaleString('pt-BR'),
+      inputMode: 'numeric',
+      rotuloLista: 'Limites de épocas prontos',
+      confirmar: (texto) => {
+        const valor = lerInteiro(texto);
+        if (valor === null || valor < 1 || valor > EPOCAS_MAXIMAS || valor === limiteAtual()) return;
         this.maxEpocasPorModo[this.modo] = valor;
         this.pausar();
         this.construirTreino();
-      }
-      campoLimite.value = (this.maxEpocasPorModo[this.modo] ?? MODOS[this.modo].maxEpocas).toLocaleString('pt-BR');
+      },
     });
-    campoLimite.addEventListener('focus', () => campoLimite.select());
     const campoEpocas = this.criarCampo('Máx. de épocas', campoLimite);
-    campoEpocas.appendChild(listaLimites);
     this.elCampos.appendChild(campoEpocas);
   }
 
   // ------------------------------------------------------------------- treino
 
   construirTreino() {
+    // Um passo sincronizado ainda animando termina antes: se ele encerrou o treino, o
+    // desfecho (e o evento 'terminou') precisa sair agora, ou se perderia.
+    this.concluirPassoPendente();
     // Um treino trocado no meio (parâmetro, porta ou modo mudou, ou ↺) é uma tentativa
     // abandonada; quem conta tentativas para liberar pistas precisa saber disso.
     const anterior = this.treino;
@@ -769,6 +893,7 @@ export class Laboratorio {
   tocar() {
     // Um laboratório rodando por vez: os outros pausam e guardam o próprio estado.
     LABORATORIOS.forEach((outro) => { if (outro !== this && outro.rodando) outro.pausar(); });
+    this.concluirPassoPendente();
     if (this.treino.terminou) this.construirTreino();
     this.rodando = true;
     this.container.classList.add('laboratorio--rodando');
@@ -785,8 +910,14 @@ export class Laboratorio {
     this.botaoTocar?.setAttribute('aria-label', 'Iniciar treino');
     if (this.quadro) cancelAnimationFrame(this.quadro);
     // o último quadro do treino saiu na grade leve: redesenha parado, com a resolução cheia
+    // Se um passo sincronizado começou nesse meio-tempo (clique em "passo" com o treino
+    // rodando), redesenha o estado de ANTES dele: o novo só aparece com a linha de correção.
     if (estavaRodando && this.plano.resolucao > 60) {
-      requestAnimationFrame(() => { if (!this.rodando && this.treino) this.renderizar(null); });
+      requestAnimationFrame(() => {
+        if (this.rodando || !this.treino) return;
+        if (this.passoPendente) this.passoPendente.desenharAntes();
+        else this.renderizar(null);
+      });
     }
   }
 
@@ -829,6 +960,7 @@ export class Laboratorio {
   }
 
   avancarUmPasso(renderizar = true) {
+    if (renderizar && this.config.passoSincronizado) return this.avancarUmPassoSincronizado();
     if (this.treino.terminou) return null;
     const passo = this.treino.passo();
     this.registrarLog(passo);
@@ -841,6 +973,80 @@ export class Laboratorio {
     return passo;
   }
 
+  /**
+   * "Próximo passo" dos atos, em duas fases. Primeiro o pseudocódigo anima as linhas que o
+   * passo percorreu, com o gráfico ainda no estado de antes (só o anel marca o ponto em
+   * avaliação). Quando a linha que corrige os pesos acende, a reta, os pesos, a curva de
+   * erro, o log e o estado mudam juntos. O desfecho (✓/✗) sai depois da última linha.
+   */
+  avancarUmPassoSincronizado() {
+    this.concluirPassoPendente();
+    if (this.treino.terminou) return null;
+
+    const treino = this.treino;
+    const neuronio = this.modo !== 'mlp';
+    // cópia ANTES do passo: o treino altera o vetor de pesos no próprio lugar
+    const pesosAntes = neuronio ? [...treino.pesos] : null;
+    const biasAntes = neuronio ? treino.bias : null;
+
+    const passo = treino.passo();
+    const linhas = MODOS[this.modo].classe.sequenciaDoPasso(passo, treino);
+
+    // Uma "foto" do treino com os pesos de antes: prever() e valorContinuo() leem this.pesos
+    // e this.bias, então a região e a reta saem como estavam. Na rede não há anel no ponto,
+    // e o plano simplesmente fica como está.
+    const desenharAntes = () => {
+      if (!neuronio) return;
+      const foto = Object.create(treino, {
+        pesos: { value: pesosAntes },
+        bias: { value: biasAntes },
+        terminou: { value: false },
+      });
+      this.plano.desenhar(foto, {
+        retas: this.retasAtuais(foto),
+        destaque: this.emNuvem ? -1 : passo.indice,
+        realce: null,
+        rapido: false,
+      });
+    };
+
+    let revelado = false;
+    const revelar = () => {
+      if (revelado || this.treino !== treino) return;
+      revelado = true;
+      this.registrarLog(passo);
+      this.desenharEstado(passo);
+      this.atualizarEstado();
+    };
+    const pendente = {
+      ultimaLinha: linhas[linhas.length - 1],
+      desenharAntes: () => (revelado ? this.desenharEstado(passo) : desenharAntes()),
+      concluir: () => {
+        if (this.passoPendente !== pendente) return;
+        this.passoPendente = null;
+        revelar();
+        if (treino.terminou && this.treino === treino) this.registrarDesfecho();
+      },
+    };
+    this.passoPendente = pendente;
+
+    desenharAntes();
+    this.painel.animarLinhas(linhas, MS_POR_LINHA_PASSO_MANUAL, {
+      aoAcender: (chave) => { if (chave === 'atualiza') revelar(); },
+      aoTerminar: pendente.concluir,
+    });
+    return passo;
+  }
+
+  /** Aplica na hora um passo sincronizado que ainda está animando (clique rápido, ▶, ↺...). */
+  concluirPassoPendente() {
+    if (!this.passoPendente) return;
+    const pendente = this.passoPendente;
+    this.painel.pararAnimacao();
+    if (pendente.ultimaLinha) this.painel.acenderLinha(pendente.ultimaLinha);
+    pendente.concluir();
+  }
+
   registrarLog(passo) {
     if (!passo) return;
     // com centenas de pontos, uma linha por exemplo afogaria o log: só o resumo de cada época
@@ -850,7 +1056,7 @@ export class Laboratorio {
         this.painel.adicionarLog(linhaLogDiscreto(passo), passo.houveAtualizacao ? 'log-linha--mudou' : '');
       }
       if (passo.fimDeEpoca) {
-        // erros contados com os pesos FINAIS da época (Decisão 5); as correções, durante ela
+        // erros contados com os pesos FINAIS da época; as correções, durante ela
         this.painel.adicionarLog(
           `fim da época ${passo.epoca}: ${plural(passo.correcoesNaEpoca, 'correção', 'correções')} · ` +
           `${plural(passo.errosNaEpoca, 'errado', 'errados')}`,
@@ -889,8 +1095,8 @@ export class Laboratorio {
 
   /**
    * Como o treino terminou, em uma frase. "Convergiu" do Adaline quer dizer que o custo
-   * estabilizou, e não que acertou tudo (com η grande ele estabiliza com pontos errados,
-   * Aprendizado 8): por isso a mensagem olha os erros com os pesos finais.
+   * estabilizou, e não que acertou tudo (com η grande ele estabiliza com pontos errados),
+   * e a mensagem olha os erros com os pesos finais.
    */
   descreverDesfecho() {
     const treino = this.treino;
@@ -916,8 +1122,8 @@ export class Laboratorio {
     if (treino.estado === 'convergiu') return { texto: `✓ convergiu na época ${epoca}: ${total}/${total} certos.`, resolveu: erros === 0 };
     if (treino.estado === 'esgotou') {
       return {
-        texto: `✗ interrompido na época ${epoca}: em ${treino.reinicios.length + 1} tentativas seguidas o erro estagnou ` +
-          '(mínimo local ou platô).',
+        texto: `✗ interrompido na época ${epoca}: em ${treino.reinicios.length + 1} tentativas seguidas o erro caiu ` +
+          'devagar demais. Experimente mudar o η ou a ativação.',
         resolveu: false,
       };
     }
@@ -932,7 +1138,7 @@ export class Laboratorio {
 
   // --------------------------------------------------------------- desenho
 
-  retasAtuais() {
+  retasAtuais(treino = this.treino) {
     // As cores vêm de --grafico-reta-*, e não das variáveis da interface: os gráficos
     // mantêm a paleta antiga, e este contêiner é o do laboratório inteiro (interface,
     // agora verde), onde --cor-acerto e --cor-primaria-forte viraram o mesmo verde.
@@ -947,7 +1153,7 @@ export class Laboratorio {
       const faixa = this.dadosAtuais().faixa ?? FAIXA_PORTAS;
       return this.camadas[0] <= 4
         ? Array.from({ length: this.camadas[0] }, (_, i) => ({
-          pontos: this.treino.retaDoNeuronio(i, faixa),
+          pontos: treino.retaDoNeuronio(i, faixa),
           cor: paleta[i % paleta.length],
           tracejada: true,
           espessura: 2,
@@ -956,8 +1162,8 @@ export class Laboratorio {
         : [];
     }
 
-    const pesos = this.treino.pesos;
-    const bias = this.treino.bias - this.treino.limiar;
+    const pesos = treino.pesos;
+    const bias = treino.bias - treino.limiar;
     const dados = this.dadosAtuais();
     const faixa = dados.faixa ?? FAIXA_PORTAS;
     if (dados.entradas === 1) {
@@ -1029,6 +1235,20 @@ export class Laboratorio {
    * linha acesa não muda.
    */
   renderizar(passo, { msPorLinha = null, msDoPasso = 0 } = {}) {
+    this.desenharEstado(passo);
+
+    // As linhas do algoritmo que este passo percorreu, na ordem. A última é onde a execução
+    // está agora: ao terminar, é a condição de parada que disparou.
+    if (passo) {
+      const linhas = MODOS[this.modo].classe.sequenciaDoPasso(passo, this.treino);
+      let ms = msPorLinha ?? msDoPasso / linhas.length;
+      if (ms < MS_MINIMO_POR_LINHA) ms = 0; // rápido demais para ler: acende direto a última
+      this.painel.animarLinhas(linhas, ms);
+    }
+  }
+
+  /** Plano, curva de erro, equação, pesos e rede com o estado atual do treino (sem animar o algoritmo). */
+  desenharEstado(passo) {
     this.plano.desenhar(this.treino, {
       retas: this.retasAtuais(),
       // O anel do ponto em avaliação some quando o treino termina: nesse momento o único anel
@@ -1053,15 +1273,6 @@ export class Laboratorio {
       this.painel.renderizarPesosNeuronio(
         this.treino.pesos, this.treino.bias, passo?.houveAtualizacao,
       );
-    }
-
-    // As linhas do algoritmo que este passo percorreu, na ordem. A última é onde a execução
-    // está agora: ao terminar, é a condição de parada que disparou.
-    if (passo) {
-      const linhas = MODOS[this.modo].classe.sequenciaDoPasso(passo, this.treino);
-      let ms = msPorLinha ?? msDoPasso / linhas.length;
-      if (ms < MS_MINIMO_POR_LINHA) ms = 0; // rápido demais para ler: acende direto a última
-      this.painel.animarLinhas(linhas, ms);
     }
   }
 
@@ -1104,6 +1315,8 @@ export class Laboratorio {
     LABORATORIOS.delete(this);
     document.removeEventListener('neurologica:tema', this.aoMudarTema);
     this.temaDoSistema?.removeEventListener('change', this.aoMudarTema);
+    this.painel.pararAnimacao();
+    this.passoPendente = null;
     this.pausar();
     this.plano.destruir();
     this.grafico.destruir();

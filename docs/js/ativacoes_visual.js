@@ -38,7 +38,7 @@ const FUNCOES = [
     formula: 'f(z) = z',
     derivada: "f'(z) = 1",
     faz: 'Não decide nada: devolve a própria soma. É a saída do Adaline, e é por isso que ele sabe o quanto errou.',
-    limite: 'Empilhar camadas lineares dá outra função linear: uma reta só, por mais camadas que existam.',
+    limite: 'Empilhar camadas lineares dá outra função linear: uma reta só, por mais camadas que existam. Teste no laboratório abaixo: a rede 2-2-1 com a ativação linear não resolve o XOR com nenhum η.',
     f: (z) => z,
     df: () => 1,
     eixoY: [-4.2, 4.2],

@@ -130,7 +130,7 @@ function montarTabelasVerdade() {
  * Cada ato abre o laboratório numa configuração escolhida para MOSTRAR O PROBLEMA
  * (roteiro do 04_planejamento.md): o Ato 1 no AND, que funciona, para o texto mandar
  * trocar para o XOR; o Ato 2 no AND com η = 0,7, em que o custo estabiliza com um ponto
- * errado (Aprendizado 8; conferido no JS em testes/gabaritos_site.json).
+ * errado (conferido no JS em testes/gabaritos_site.json).
  */
 function montarLaboratorios() {
   const todas = Object.keys(PORTAS);
@@ -151,9 +151,10 @@ function montarLaboratorios() {
   }
 
   // Ato 3: "1 neurônio" (o Adaline do Ato 2) contra a rede 2-2-1 de arquitetura fixa. A rede
-  // abre com sigmoide e η = 0,1, que NÃO resolve o XOR com a semente do site (desiste na
-  // época 6599, depois de 10 tentativas); subir o η (0,5 em diante) ou trocar para ReLU
-  // resolve. A solução de referência é tanh com η = 2 (época 1294).
+  // abre com a ativação Linear e η = 0,1, que NÃO resolve o XOR (desiste na época 7499, depois
+  // de 10 tentativas), e nenhum η resolve: sem dobra, duas camadas valem uma reta. Com a
+  // sigmoide, η = 0,1 também desiste (época 6599) e η = 5 resolve (577). A solução de
+  // referência é tanh com η = 2 (época 1294).
   const ato3 = document.getElementById('lab-ato3');
   if (ato3) {
     criados.ato3 = new Laboratorio(ato3, {
@@ -164,14 +165,16 @@ function montarLaboratorios() {
       porta: 'XOR',
       modo: 'adaline',
       camadas: [2],
-      ativacao: 'sigmoide',
+      ativacao: 'linear',
       taxasIniciais: { adaline: 0.1, mlp: 0.1 },
+      sementesProntas: [1, 3, 12, 27, 42], // só aparece com a rede 2-2-1; abre na 42
       arquiteturaEditavel: false,
     });
   }
 
   // Laboratório livre: os três modelos, rede editável e os controles extras. Abre na
-  // configuração de referência do Ato 3 (XOR, rede [2], tanh, η = 2, semente 42 → época 1294).
+  // rede [2] no XOR com a ativação Linear (a primeira opção e a padrão em toda a página) e
+  // η = 2: não resolve (desiste na época 5999), e o leitor troca a ativação.
   const livre = document.getElementById('lab-livre');
   if (livre) {
     criados.livre = new Laboratorio(livre, {
@@ -182,11 +185,11 @@ function montarLaboratorios() {
       porta: 'XOR',
       modo: 'mlp',
       camadas: [2],
-      ativacao: 'tanh',
+      ativacao: 'linear',
       arquiteturaEditavel: true,
       controlesExtras: true,
       problemas: ['portas', 'classificacao'],
-      dataset: 'circulo',
+      dataset: 'gaussianas',
     });
   }
 

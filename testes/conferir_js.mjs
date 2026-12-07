@@ -551,8 +551,19 @@ secao('6. Desafios dos atos (regra de conquista e pistas, semente 42 do site)');
   checar('Ato 2: Adaline no AND com η = 0,7 "converge" mas não conta (1 errado)',
     ato2Inicial.convergiu && ato2Inicial.errosAtuais() === 1
     && !avaliarConquista('ato2', { modo: 'adaline', porta: 'AND' }, ato2Inicial));
-  const ato3Inicial = treinar(TreinoMLP, 'XOR', { ativacao: 'sigmoide', taxa: 0.1 });
-  checar('Ato 3: rede 2-2-1 com sigmoide e η = 0,1 não resolve o XOR (desiste)',
+  checar('Ato 3: a rede abre com a ativação Linear e η = 0,1 (a primeira opção do seletor)',
+    DESAFIOS.ato3.inicial.ativacao === 'linear' && Object.keys(ATIVACOES)[0] === 'linear');
+  for (const taxa of [0.05, 0.1, 0.5, 1, 2, 3, 5]) {
+    for (const nomePorta of ['XOR', 'XNOR']) {
+      const lin = treinar(TreinoMLP, nomePorta, { ativacao: 'linear', taxa });
+      checar(`Linear: rede 2-2-1 não resolve o ${nomePorta} com η = ${taxa}`, lin.estado === 'esgotou', `${lin.estado} na época ${lin.epoca}`);
+    }
+  }
+  const ato3SigmoidePequeno = treinar(TreinoMLP, 'XOR', { ativacao: 'sigmoide', taxa: 0.1 });
+  checar('Ato 3: sigmoide com η = 0,1 também não resolve o XOR (desiste na época 6599)',
+    ato3SigmoidePequeno.estado === 'esgotou' && ato3SigmoidePequeno.epoca === 6599);
+  const ato3Inicial = treinar(TreinoMLP, 'XOR', { ativacao: 'linear', taxa: 0.1 });
+  checar('Ato 3: rede 2-2-1 com Linear e η = 0,1 não resolve o XOR (desiste)',
     ato3Inicial.estado === 'esgotou' && !avaliarConquista('ato3', { modo: 'mlp', porta: 'XOR' }, ato3Inicial),
     `${ato3Inicial.estado} na época ${ato3Inicial.epoca}`);
   for (const nomePorta of ['XOR', 'XNOR']) {

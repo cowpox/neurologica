@@ -45,7 +45,7 @@ export const DESAFIOS = {
     id: 'ato3',
     resolve: (c) => c.modo === 'mlp' && PORTAS_NAO_SEPARAVEIS.includes(c.porta),
     tentativa: (c) => PORTAS_NAO_SEPARAVEIS.includes(c.porta),
-    inicial: { modo: 'mlp', porta: 'XOR', ativacao: 'sigmoide', taxa: 0.1 },
+    inicial: { modo: 'mlp', porta: 'XOR', ativacao: 'linear', taxa: 0.1 },
   },
 };
 

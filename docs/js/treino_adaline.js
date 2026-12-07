@@ -1,5 +1,5 @@
 /**
- * Adaline (regra delta, versão online): port de `prototipos/02_adaline_gates.py` (Marco 2).
+ * Adaline (regra delta, versão online): port de `prototipos/02_adaline_gates.py`.
  *
  * A arquitetura é a do Perceptron: um neurônio, os mesmos pesos, o mesmo bias e a mesma
  * decisão de classe (`degrau(z)`, fronteira em z = 0). O que muda é ONDE o erro é medido:
@@ -10,17 +10,17 @@
  * Como z quase nunca é exatamente igual ao alvo, há correção em TODA iteração, mesmo quando o
  * ponto já está classificado certo: a reta desliza em vez de saltar.
  *
- * Convenções do Marco 2 (Decisões 3 e 4 do `06`), diferentes das da demo:
+ * Convenções do treino:
  *   - Alvos BIPOLARES dentro do treino: alvo = 2·y − 1 (classe 0 → −1, classe 1 → +1). Com
- *     alvos 0/1 e o degrau em z ≥ 0, o mínimo do erro quadrático classifica errado
- *     (Aprendizado 6). `y` continua 0/1 fora do treino.
+ *     alvos 0/1 e o degrau em z ≥ 0, o mínimo do erro quadrático classifica errado.
+ *     `y` continua 0/1 fora do treino.
  *   - Custo E = ½ Σ (alvo − z)², medido no FIM da época com os pesos finais (e não acumulado
  *     durante a época, que fica acima do mínimo e depende do η).
  *   - Parada quando |ΔE| < 1e-3 · η entre duas épocas (a queda do custo por época é
  *     proporcional ao η, então uma tolerância fixa pararia cedo demais com η pequeno), no
  *     limite de épocas, ou ao divergir (E não finito ou > 1e6).
  *   - "Convergiu" significa que o custo ESTABILIZOU, e não que acertou tudo: com η grande o
- *     Adaline online estabiliza com pontos errados (Aprendizado 8). Quem diz se resolveu é
+ *     Adaline online estabiliza com pontos errados. Quem diz se resolveu é
  *     `errosNaEpoca` / `errosAtuais()`.
  */
 
@@ -173,37 +173,39 @@ export class TreinoAdaline {
     return norma < 1e-9 ? 0 : z / norma;
   }
 
-  /** Com alvos −1/+1 a fronteira fica em z = 0, a mesma do Perceptron (na demo era 0,5). */
+  /** Com alvos −1/+1 a fronteira fica em z = 0, a mesma do Perceptron. */
   get limiar() {
     return 0;
   }
 
   static pseudocodigo = [
-    { chave: 'inicio', texto: 'w ← valores aleatórios pequenos;  b ← 0' },
-    { chave: 'cabecalho', texto: 'para cada época:' },
-    { chave: 'amostra', texto: '  para cada exemplo (x, y):', indent: 1 },
-    { chave: 'alvo', texto: '    alvo ← −1 se y = 0, +1 se y = 1', indent: 2 },
-    { chave: 'soma', texto: '    z ← w · x + b          (saída linear)', indent: 2 },
-    { chave: 'erro', texto: '    erro ← alvo − z        (antes do degrau)', indent: 2 },
-    { chave: 'atualiza', texto: '    w ← w + η·erro·x   e   b ← b + η·erro', indent: 2 },
-    { chave: 'custo', texto: '  E ← ½ Σ (alvo − z)²     (com os pesos do fim da época)', indent: 1 },
-    { chave: 'divergiu', texto: '  se E divergiu: parar (η grande demais)', indent: 1 },
-    { chave: 'convergiu', texto: '  se E quase não mudou: parar (estabilizou)', indent: 1 },
-    { chave: 'limite', texto: '  se chegou ao máx. de épocas: parar', indent: 1 },
+    { chave: 'inicio', texto: '*w* ← valores aleatórios pequenos;  *b* ← 0' },
+    { chave: 'cabecalho', texto: '**para cada** época:' },
+    { chave: 'amostra', texto: '  **para cada** exemplo (*x*, *y*):', indent: 1 },
+    { chave: 'alvo', texto: '    *alvo* ← −1 **se** *y* = 0, +1 **se** *y* = 1', indent: 2 },
+    { chave: 'soma', texto: '    *z* ← *w* · *x* + *b*          {(saída linear)}', indent: 2 },
+    { chave: 'erro', texto: '    *erro* ← *alvo* − *z*        {(antes do degrau)}', indent: 2 },
+    { chave: 'atualiza', texto: '    *w* ← *w* + *η*·*erro*·*x*   e   *b* ← *b* + *η*·*erro*', indent: 2 },
+    { chave: 'custo', texto: '  *E* ← ½ Σ (*alvo* − *z*)²     {(com os pesos do fim da época)}', indent: 1 },
+    { chave: 'divergiu', texto: '  **se** *E* divergiu: **parar** {(*η* grande demais)}', indent: 1 },
+    { chave: 'convergiu', texto: '  **se** *E* quase não mudou: **parar** {(estabilizou)}', indent: 1 },
+    { chave: 'limite', texto: '  **se** chegou ao máx. de épocas: **parar**', indent: 1 },
   ];
 
-  /** As linhas que o passo mais recente percorreu, em ordem (ver TreinoPerceptron). */
+  /**
+   * As linhas que o passo mais recente percorreu, em ordem (ver TreinoPerceptron). O custo é
+   * calculado em toda época; das paradas, só acende a que disparou.
+   */
   static sequenciaDoPasso(passo, treino) {
     const linhas = passo.indice === 0 ? ['cabecalho'] : [];
     linhas.push('amostra', 'alvo', 'soma', 'erro', 'atualiza');
     if (passo.fimDeEpoca) {
-      linhas.push('custo', 'divergiu');
-      if (!treino.divergiu) {
-        linhas.push('convergiu');
-        if (!treino.convergiu) linhas.push('limite');
-      }
+      linhas.push('custo');
+      if (treino.divergiu) linhas.push('divergiu');
+      else if (treino.convergiu) linhas.push('convergiu');
+      else if (treino.terminou) linhas.push('limite');
       // nenhuma parada disparou: a execução volta ao início do laço, e é aí que fica
-      if (!treino.terminou) linhas.push('cabecalho');
+      else linhas.push('cabecalho');
     }
     return linhas;
   }

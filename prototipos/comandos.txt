@@ -1,0 +1,93 @@
+NeuroLógica - comandos para rodar cada marco (PowerShell)
+
+Rode todos a partir da raiz do repositório (a pasta "neurologica", acima de "prototipos").
+
+
+PREPARAÇÃO (só na primeira vez)
+
+Crie o ambiente com o Python 3.11, a versão do projeto:
+
+    py -3.11 -m venv .venv
+    .venv\Scripts\Activate.ps1
+    pip install -r requirements.txt
+
+Nas próximas vezes, basta ativar o ambiente:
+
+    .venv\Scripts\Activate.ps1
+
+Com o ambiente ativado, use os comandos abaixo como estão. Sem ele, troque
+"python" por "py -3.11" (neste computador, o 3.11 já tem as bibliotecas).
+
+
+MARCO 1 - Perceptron
+Portas: AND, OR, NOT, NAND, NOR
+
+    python prototipos/01_perceptron_gates.py --porta AND
+    python prototipos/01_perceptron_gates.py --porta OR
+    python prototipos/01_perceptron_gates.py --porta NOT
+    python prototipos/01_perceptron_gates.py --porta NAND
+    python prototipos/01_perceptron_gates.py --porta NOR
+
+
+MARCO 2 - Adaline
+Portas: AND, OR, NOT, NAND, NOR
+
+    python prototipos/02_adaline_gates.py --porta AND
+    python prototipos/02_adaline_gates.py --porta OR
+    python prototipos/02_adaline_gates.py --porta NOT
+    python prototipos/02_adaline_gates.py --porta NAND
+    python prototipos/02_adaline_gates.py --porta NOR
+
+Perceptron e Adaline lado a lado (só portas de 2 entradas):
+
+    python prototipos/02_adaline_gates.py --porta AND --comparar
+
+
+MARCO 3 - A falha do neurônio único
+Portas: XOR, XNOR
+
+    python prototipos/03_perceptron_xor_falha.py --porta XOR
+    python prototipos/03_perceptron_xor_falha.py --porta XNOR
+
+
+MARCO 4 - Rede multicamada com backpropagation
+Portas: XOR, XNOR
+
+    python prototipos/04_mlp_backprop_xor.py --porta XOR
+    python prototipos/04_mlp_backprop_xor.py --porta XNOR
+
+Outra ativação:
+
+    python prototipos/04_mlp_backprop_xor.py --porta XOR --ativacao tanh
+
+Sem o reinício automático:
+
+    python prototipos/04_mlp_backprop_xor.py --porta XOR --sem-reinicio
+
+Taxa de convergência em 40 sementes, sem animação:
+
+    python prototipos/04_mlp_backprop_xor.py --porta XOR --testar-sementes 40
+
+
+OPÇÕES
+
+Para ver todas as opções de um script, acrescente --help:
+
+    python prototipos/04_mlp_backprop_xor.py --help
+
+    --taxa 0.5        taxa de aprendizado (todos os marcos)
+    --epocas 80       máximo de épocas (todos os marcos)
+    --semente 7       sorteio dos pesos iniciais (todos os marcos)
+    --ocultos 3       neurônios na camada oculta (só no marco 4)
+    --quiet           mostra só o resumo no console (marcos 1, 2 e 4)
+
+Obs.: os protótipos em Python e o site usam geradores aleatórios diferentes,
+então a mesma semente não dá o mesmo treino nos dois.
+
+
+SITE (Fase 2)
+
+    cd docs
+    python -m http.server 5500
+
+Depois abra http://localhost:5500 no navegador. Ctrl+C encerra o servidor.

@@ -1,5 +1,5 @@
 /**
- * Perceptron clássico: port de `prototipos/01_perceptron_gates.py` (Marco 1).
+ * Perceptron clássico: port de `prototipos/01_perceptron_gates.py`.
  *
  * Regra de aprendizagem: correção de erro DISCRETA, medida depois da ativação.
  *
@@ -14,7 +14,7 @@
  * unidade didática é a iteração: qual ponto está sendo olhado agora e o que ele fez com os
  * pesos.
  *
- * Contagens por época (Decisão 5, iguais às do Python):
+ * Contagens por época (iguais às do Python):
  *   - `correcoesNaEpoca`: correções feitas DURANTE a época, até o exemplo atual. É o critério
  *     de parada (uma época inteira sem correção = convergiu).
  *   - `errosNaEpoca`: só no último exemplo da época; quantos pontos ficam mal classificados
@@ -149,7 +149,7 @@ export class TreinoPerceptron {
   /**
    * Distância com sinal do ponto até a fronteira, para pintar a região de decisão.
    *
-   * Dividir por ‖w‖ importa (Decisão 8 da demo): o valor cru de z depende da ESCALA dos pesos,
+   * Dividir por ‖w‖ importa: o valor cru de z depende da ESCALA dos pesos,
    * e no começo do treino o plano inteiro ficaria de uma cor lavada. A distância geométrica não
    * muda quando todos os pesos são multiplicados pelo mesmo número.
    */
@@ -164,31 +164,39 @@ export class TreinoPerceptron {
     return 0;
   }
 
-  /** Linhas do pseudocódigo, com a chave usada para destacar o passo atual. */
+  /**
+   * Linhas do pseudocódigo, com a chave usada para destacar o passo atual. Marcação (ver
+   * marcarPseudocodigo em algoritmo.js): **controle**, *variável*, {comentário}.
+   */
   static pseudocodigo = [
-    { chave: 'inicio', texto: 'w ← valores aleatórios pequenos;  b ← 0' },
-    { chave: 'cabecalho', texto: 'para cada época:' },
-    { chave: 'amostra', texto: '  para cada exemplo (x, y):', indent: 1 },
-    { chave: 'soma', texto: '    z ← w · x + b', indent: 2 },
-    { chave: 'ativacao', texto: '    ŷ ← degrau(z)', indent: 2 },
-    { chave: 'erro', texto: '    erro ← y − ŷ', indent: 2 },
-    { chave: 'atualiza', texto: '    se erro ≠ 0:  w ← w + η·erro·x   e   b ← b + η·erro', indent: 2 },
-    { chave: 'convergiu', texto: '  se nenhuma correção na época: parar (convergiu)', indent: 1 },
-    { chave: 'limite', texto: '  se chegou ao máx. de épocas: parar', indent: 1 },
+    { chave: 'inicio', texto: '*w* ← valores aleatórios pequenos;  *b* ← 0' },
+    { chave: 'cabecalho', texto: '**para cada** época:' },
+    { chave: 'amostra', texto: '  **para cada** exemplo (*x*, *y*):', indent: 1 },
+    { chave: 'soma', texto: '    *z* ← *w* · *x* + *b*', indent: 2 },
+    { chave: 'ativacao', texto: '    *ŷ* ← degrau(*z*)', indent: 2 },
+    { chave: 'erro', texto: '    *erro* ← *y* − *ŷ*', indent: 2 },
+    { chave: 'atualiza', texto: '    **se** *erro* ≠ 0:  *w* ← *w* + *η*·*erro*·*x*   e   *b* ← *b* + *η*·*erro*', indent: 2 },
+    { chave: 'convergiu', texto: '  **se** nenhuma correção na época: **parar** {(convergiu)}', indent: 1 },
+    { chave: 'limite', texto: '  **se** chegou ao máx. de épocas: **parar**', indent: 1 },
   ];
 
   /**
    * As linhas do pseudocódigo que o passo `passo` (o último dado) percorreu, em ordem. Lê o
    * estado do treino DEPOIS do passo, então só vale para o passo mais recente.
+   *
+   * As linhas de parada só acendem quando a condição DISPARA: acesas a cada fim de época,
+   * com o treino seguindo, davam a impressão de que ele tinha parado.
    */
   static sequenciaDoPasso(passo, treino) {
     const linhas = passo.indice === 0 ? ['cabecalho'] : [];
-    linhas.push('amostra', 'soma', 'ativacao', 'erro', 'atualiza');
+    linhas.push('amostra', 'soma', 'ativacao', 'erro');
+    // a correção só acende quando houve correção: com erro 0 os pesos não mudam
+    if (passo.houveAtualizacao) linhas.push('atualiza');
     if (passo.fimDeEpoca) {
-      linhas.push('convergiu');
-      if (!treino.convergiu) linhas.push('limite');
+      if (treino.convergiu) linhas.push('convergiu');
+      else if (treino.terminou) linhas.push('limite');
       // nenhuma parada disparou: a execução volta ao início do laço, e é aí que fica
-      if (!treino.terminou) linhas.push('cabecalho');
+      else linhas.push('cabecalho');
     }
     return linhas;
   }
