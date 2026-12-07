@@ -32,3 +32,6 @@ node_modules/
 
 # Vercel (liga a pasta local ao projeto da hospedagem)
 .vercel
+
+# Configuracao local do Claude Code
+.claude/
