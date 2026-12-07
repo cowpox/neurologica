@@ -1,12 +1,14 @@
 /**
- * Botão de play flutuante (só em telas estreitas, onde o laboratório vira uma coluna só).
+ * Botões flutuantes de play e de próximo passo (só em telas estreitas, onde o laboratório vira
+ * uma coluna só).
  *
  * No telefone o play fica no alto do cartão do laboratório, e o log, a curva e o plano de
  * decisão ficam abaixo dele: quem quer acompanhar o log de um treino em andamento precisava
- * apertar o play, descer depressa e torcer para ver algo antes do fim. Este botão fica
+ * apertar o play, descer depressa e torcer para ver algo antes do fim. O par de botões fica
  * preso no canto da tela enquanto o leitor rola pelo laboratório de um ato (o cartão está
  * na tela, mas o play de verdade já ficou para trás, acima) e some nos trechos que só têm texto ou
- * figuras. Toca e pausa o mesmo treino do play do cartão, e acompanha o estado dele.
+ * figuras. O de baixo toca e pausa o mesmo treino do play do cartão, e acompanha o estado
+ * dele; o de cima avança um passo, como o botão de próximo passo do cartão.
  */
 
 const TELA_ESTREITA = '(max-width: 899px)';
@@ -17,19 +19,23 @@ export function configurarPlayFlutuante(laboratorios) {
   const labs = laboratorios.filter((lab) => lab?.container && lab.botaoTocar);
   if (!labs.length) return;
 
-  const botao = document.createElement('button');
-  botao.type = 'button';
-  botao.className = 'play-flutuante';
-  botao.setAttribute('aria-label', 'Iniciar treino');
-  botao.setAttribute('aria-hidden', 'true');
-  botao.tabIndex = -1;
-  botao.innerHTML = `
-    <svg viewBox="0 0 24 24" class="icone-tocar" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
-    <svg viewBox="0 0 24 24" class="icone-pausar" aria-hidden="true"><path d="M7 5h3.2v14H7zm6.8 0H17v14h-3.2z"/></svg>`;
-  document.body.appendChild(botao);
+  const grupo = document.createElement('div');
+  grupo.className = 'controles-flutuantes';
+  grupo.setAttribute('aria-hidden', 'true');
+  grupo.innerHTML = `
+    <button type="button" class="passo-flutuante" aria-label="Avançar um passo" tabindex="-1">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.5v13l9-6.5z"/><path d="M17 5h2v14h-2z"/></svg>
+    </button>
+    <button type="button" class="play-flutuante" aria-label="Iniciar treino" tabindex="-1">
+      <svg viewBox="0 0 24 24" class="icone-tocar" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+      <svg viewBox="0 0 24 24" class="icone-pausar" aria-hidden="true"><path d="M7 5h3.2v14H7zm6.8 0H17v14h-3.2z"/></svg>
+    </button>`;
+  document.body.appendChild(grupo);
+  const botao = grupo.querySelector('.play-flutuante');
+  const botaoPasso = grupo.querySelector('.passo-flutuante');
 
   const mediaTela = window.matchMedia(TELA_ESTREITA);
-  let ativo = null;     // o laboratório que o botão controla agora
+  let ativo = null;     // o laboratório que os botões controlam agora
   let agendado = false;
 
   /** O laboratório em que o leitor está: cartão na tela e play de verdade acima da tela. */
@@ -65,9 +71,10 @@ export function configurarPlayFlutuante(laboratorios) {
     const novo = mediaTela.matches ? escolher() : null;
     ativo = novo ?? ativo;
     const mostrar = !!novo;
-    botao.classList.toggle('play-flutuante--visivel', mostrar);
-    botao.setAttribute('aria-hidden', String(!mostrar));
+    grupo.classList.toggle('controles-flutuantes--visivel', mostrar);
+    grupo.setAttribute('aria-hidden', String(!mostrar));
     botao.tabIndex = mostrar ? 0 : -1;
+    botaoPasso.tabIndex = mostrar ? 0 : -1;
     sincronizarEstado();
   }
 
@@ -81,6 +88,10 @@ export function configurarPlayFlutuante(laboratorios) {
     if (!ativo) return;
     ativo.alternarReproducao();
     sincronizarEstado();
+  });
+  // clica no botão do cartão: mesmo comportamento (pausa o treino e avança um passo)
+  botaoPasso.addEventListener('click', () => {
+    ativo?.container.querySelector('[data-acao="passo"]')?.click();
   });
 
   window.addEventListener('scroll', agendar, { passive: true });

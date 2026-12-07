@@ -598,7 +598,7 @@
           <li>
             <p class="passo-titulo">Por isso, funções suaves</p>
             <div class="passo-formula" data-tex="\begin{gathered} \sigma' = \sigma(1-\sigma) \\ \tanh' = 1-\tanh^2 \\ \mathrm{ReLU}' = \begin{cases}1 &amp; z>0\\ 0 &amp; z<0\end{cases} \end{gathered}" data-tex-bloco></div>
-            <p>Sigmoide, tanh, ReLU e as outras funções da lista abaixo são <strong>não lineares e diferenciáveis</strong>. Diferem entre si em três aspectos: o intervalo de valores que produzem, o grau de saturação nas extremidades e a rapidez com que a rede converge.</p>
+            <p>Sigmoide, tanh, ReLU e as outras funções da lista abaixo, menos o degrau e a linear, são <strong>não lineares e diferenciáveis</strong>. Diferem entre si em três aspectos: o intervalo de valores que produzem, o grau de saturação nas extremidades e a rapidez com que a rede converge.</p>
           </li>
         </ol>
       </div>
@@ -618,10 +618,10 @@
         <p class="convite">
           <span class="convite-rotulo">O problema</span>
           O laboratório abre no XOR com <strong>1 neurônio</strong>: ele falha de novo.
-          Troque para a <strong>rede 2-2-1</strong>. Ela começa com a sigmoide e
-          <strong>η = 0,1</strong>, e também não resolve: o erro estagna, a rede
-          sorteia pesos novos, estagna de novo e interrompe o treino. Mude a ativação e o η até as
-          duas retas recortarem o XOR.
+          Troque para a <strong>rede 2-2-1</strong>. Ela começa com a ativação
+          <strong>Linear</strong> e <strong>η = 0,1</strong>, e também não resolve: o erro
+          estagna, a rede sorteia pesos novos, estagna de novo e interrompe o treino. Mude a
+          ativação e o η até as duas retas recortarem o XOR.
         </p>
       </div>
 
@@ -633,15 +633,19 @@
       <div class="cartao-destaque" data-revelar>
         <h3>Quando o treino trava, e por que isso também responde à Q5</h3>
         <p>
-          Com apenas dois neurônios ocultos, cerca de uma em cada cinco inicializações com a
-          sigmoide não sai do lugar: é um
-          <strong>mínimo local</strong>.
+          Com a sigmoide e η = 0,1, os passos são pequenos: o erro cai devagar demais, e a
+          rede reinicia até desistir, com qualquer semente da lista.
         </p>
         <p>
-          O gradiente descendente desce a encosta que está sob os
-          pés, e nada garante que essa encosta leva ao fundo do vale. Quando isso acontece, a rede detecta a estagnação e sorteia pesos novos; você vê o reinício na
-          curva de erro e no log. Com um terceiro neurônio oculto, quase toda inicialização
-          converge.
+          Com passos maiores, o ponto de partida também faz diferença. Algumas inicializações
+          caem num <strong>platô</strong>: os neurônios saturam, o gradiente quase some e o
+          erro praticamente para de cair.
+        </p>
+        <p>
+          O gradiente descendente desce a encosta que está sob os pés, e nada garante que ela
+          leva a uma solução. Quando o erro cai devagar demais, a rede sorteia pesos novos;
+          você vê o reinício na curva de erro e no log. Com um terceiro neurônio oculto, quase
+          toda inicialização converge.
         </p>
       </div>
 
@@ -717,7 +721,7 @@
               1418. Com duas camadas de 6 e ReLU (η = 2), na época 65.
             </p>
             <div class="desafio-acoes">
-              <button type="button" class="botao-secundario botao-aplicar" data-parametros='{"problema":"classificacao","dataset":"circulo","modo":"mlp","camadas":[2],"ativacao":"gelu","taxa":5,"velocidade":3}'>Aplicar parâmetros</button>
+              <button type="button" class="botao-secundario botao-aplicar" data-parametros='{"problema":"classificacao","dataset":"circulo","modo":"mlp","camadas":[2],"ativacao":"gelu","taxa":5,"velocidade":1}'>Aplicar parâmetros</button>
             </div>
           </details>
           <details class="gaveta desafio">
@@ -733,7 +737,7 @@
               não serve. Com <strong>3</strong>, tanh e η = 2, resolve na época 662; com 6, na 103.
             </p>
             <div class="desafio-acoes">
-              <button type="button" class="botao-secundario botao-aplicar" data-parametros='{"problema":"classificacao","dataset":"quadrantes","modo":"mlp","camadas":[2],"ativacao":"swish","taxa":5,"velocidade":3}'>Aplicar parâmetros</button>
+              <button type="button" class="botao-secundario botao-aplicar" data-parametros='{"problema":"classificacao","dataset":"quadrantes","modo":"mlp","camadas":[2],"ativacao":"swish","taxa":5,"velocidade":1}'>Aplicar parâmetros</button>
             </div>
           </details>
           <details class="gaveta desafio">
@@ -751,7 +755,7 @@
               ReLU na 320.
             </p>
             <div class="desafio-acoes">
-              <button type="button" class="botao-secundario botao-aplicar" data-parametros='{"problema":"classificacao","dataset":"luas","modo":"mlp","camadas":[2,1],"ativacao":"tanh","taxa":3,"velocidade":3}'>Aplicar parâmetros</button>
+              <button type="button" class="botao-secundario botao-aplicar" data-parametros='{"problema":"classificacao","dataset":"luas","modo":"mlp","camadas":[2,1],"ativacao":"tanh","taxa":3,"velocidade":1}'>Aplicar parâmetros</button>
             </div>
           </details>
           <details class="gaveta desafio">
@@ -767,7 +771,7 @@
               (η = 5), na época 5888; com ReLU (η = 2), na 4556.
             </p>
             <div class="desafio-acoes">
-              <button type="button" class="botao-secundario botao-aplicar" data-parametros='{"problema":"classificacao","dataset":"xadrez","modo":"mlp","camadas":[6,6,6],"ativacao":"gelu","taxa":3,"velocidade":8}'>Aplicar parâmetros</button>
+              <button type="button" class="botao-secundario botao-aplicar" data-parametros='{"problema":"classificacao","dataset":"xadrez","modo":"mlp","camadas":[6,6,6],"ativacao":"gelu","taxa":3,"velocidade":3}'>Aplicar parâmetros</button>
             </div>
           </details>
           <details class="gaveta desafio">
@@ -783,7 +787,7 @@
               camadas de 4 e tanh (η = 5), na época 2065; com três camadas de 6, na 1053.
             </p>
             <div class="desafio-acoes">
-              <button type="button" class="botao-secundario botao-aplicar" data-parametros='{"problema":"classificacao","dataset":"yinyang","modo":"mlp","camadas":[4,4],"ativacao":"elu","taxa":5,"velocidade":8}'>Aplicar parâmetros</button>
+              <button type="button" class="botao-secundario botao-aplicar" data-parametros='{"problema":"classificacao","dataset":"yinyang","modo":"mlp","camadas":[4,4],"ativacao":"elu","taxa":5,"velocidade":3}'>Aplicar parâmetros</button>
             </div>
           </details>
           <details class="gaveta desafio">
@@ -800,7 +804,7 @@
               resolveram (η = 5: época 3721).
             </p>
             <div class="desafio-acoes">
-              <button type="button" class="botao-secundario botao-aplicar" data-parametros='{"problema":"classificacao","dataset":"espiral","modo":"mlp","camadas":[6,6,6],"ativacao":"tanh","taxa":3,"velocidade":8}'>Aplicar parâmetros</button>
+              <button type="button" class="botao-secundario botao-aplicar" data-parametros='{"problema":"classificacao","dataset":"espiral","modo":"mlp","camadas":[6,6,6],"ativacao":"tanh","taxa":3,"velocidade":3}'>Aplicar parâmetros</button>
             </div>
           </details>
         </div>

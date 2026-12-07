@@ -30,7 +30,10 @@ function comSinal(numero) {
   return `${valor < 0 ? '−' : '+'}${Math.abs(valor).toFixed(3)}`;
 }
 
-/** Nome curto de cada passo, para aparecer ao lado das abas quando o log está aberto. */
+/** A mesma largura em que o CSS das abas muda para o celular. */
+const TELA_DE_CELULAR = '(max-width: 720px)';
+
+/** Nome curto de cada passo, para aparecer junto das abas quando o log está aberto. */
 const NOMES_DE_PASSO = {
   inicio: 'inicializando os pesos',
   cabecalho: 'início da época',
@@ -146,6 +149,9 @@ export class PainelAlgoritmo {
         </div>
         <div class="aba-painel aba-painel--log" role="tabpanel" data-painel="log" hidden>
           <div class="painel-log" role="log" aria-live="polite"></div>
+          <div class="log-rolagem" aria-hidden="true" hidden>
+            <div class="log-rolagem-trilho"><div class="log-rolagem-polegar"></div></div>
+          </div>
         </div>
       </div>
     `;
@@ -158,10 +164,15 @@ export class PainelAlgoritmo {
     this.abas = [...this.container.querySelectorAll('.aba')];
     this.paineis = [...this.container.querySelectorAll('.aba-painel')];
     this.elLog = this.container.querySelector('.painel-log');
+    this.elRolagem = this.container.querySelector('.log-rolagem');
+    this.elTrilho = this.container.querySelector('.log-rolagem-trilho');
+    this.elPolegar = this.container.querySelector('.log-rolagem-polegar');
 
     this.definirPseudocodigo(pseudocodigo);
     this.linhasLog = [];
     this.montarAbas();
+    this.posicionarPista();
+    this.montarRolagemDoLog();
 
     // O log fica "colado" na última linha enquanto o leitor não rolar para cima. Se a
     // altura da caixa mudar (aba reaberta, dica da primeira visita sumindo, janela
@@ -172,8 +183,62 @@ export class PainelAlgoritmo {
       this.logColado = scrollHeight - scrollTop - clientHeight < 24;
     }, { passive: true });
     if (typeof ResizeObserver === 'function') {
-      new ResizeObserver(() => { if (this.logColado) this.rolarLogParaOFim(); }).observe(this.elLog);
+      new ResizeObserver(() => {
+        if (this.logColado) this.rolarLogParaOFim();
+        this.agendarRolagemDoLog();
+      }).observe(this.elLog);
     }
+  }
+
+  /**
+   * Barra de rolagem horizontal do log, sempre à vista no celular (o CSS a esconde nas telas
+   * largas). A barra do próprio navegador ali só aparece enquanto o dedo desliza, e quem não
+   * sabe que as linhas continuam para o lado lê só a metade. Arrastar ou tocar nela rola o log.
+   */
+  montarRolagemDoLog() {
+    this.elLog.addEventListener('scroll', () => this.agendarRolagemDoLog(), { passive: true });
+
+    let pega = null; // distância entre o dedo e a borda esquerda do polegar, durante o arrasto
+    const arrastar = (evento) => {
+      const trilho = this.elTrilho.getBoundingClientRect();
+      const curso = trilho.width - this.elPolegar.offsetWidth;
+      if (curso <= 0) return;
+      const fracao = (evento.clientX - trilho.left - pega) / curso;
+      this.elLog.scrollLeft = fracao * (this.elLog.scrollWidth - this.elLog.clientWidth);
+    };
+    this.elRolagem.addEventListener('pointerdown', (evento) => {
+      const polegar = this.elPolegar.getBoundingClientRect();
+      const noPolegar = evento.clientX >= polegar.left && evento.clientX <= polegar.right;
+      // fora do polegar, ele pula para ficar centrado no dedo
+      pega = noPolegar ? evento.clientX - polegar.left : polegar.width / 2;
+      this.elRolagem.setPointerCapture(evento.pointerId);
+      arrastar(evento);
+    });
+    this.elRolagem.addEventListener('pointermove', (evento) => { if (pega !== null) arrastar(evento); });
+    ['pointerup', 'pointercancel'].forEach((tipo) => {
+      this.elRolagem.addEventListener(tipo, () => { pega = null; });
+    });
+  }
+
+  /** No máximo uma atualização por quadro: o treino rápido escreve centenas de linhas nele. */
+  agendarRolagemDoLog() {
+    if (this.quadroDaRolagem) return;
+    this.quadroDaRolagem = requestAnimationFrame(() => {
+      this.quadroDaRolagem = null;
+      this.atualizarRolagemDoLog();
+    });
+  }
+
+  atualizarRolagemDoLog() {
+    const { scrollLeft, scrollWidth, clientWidth } = this.elLog;
+    const sobra = scrollWidth - clientWidth;
+    this.elRolagem.hidden = sobra <= 1;
+    if (this.elRolagem.hidden) return;
+    const largura = this.elTrilho.clientWidth;
+    const polegar = Math.max(48, (largura * clientWidth) / scrollWidth);
+    const posicao = Math.min(1, Math.max(0, scrollLeft / sobra)) * (largura - polegar);
+    this.elPolegar.style.width = `${polegar}px`;
+    this.elPolegar.style.transform = `translateX(${posicao}px)`;
   }
 
   /** Seletor de abas: clique, e setas ← → entre elas (o padrão WAI-ARIA de abas). */
@@ -189,6 +254,20 @@ export class PainelAlgoritmo {
         vizinha.focus();
       });
     });
+  }
+
+  /**
+   * O nome do passo atual fica ao lado das abas; no celular, onde ali ele sairia cortado,
+   * vai para uma faixa própria embaixo da janela do log.
+   */
+  posicionarPista() {
+    const celular = window.matchMedia?.(TELA_DE_CELULAR);
+    if (!celular) return;
+    const linhaDasAbas = this.container.querySelector('.abas');
+    const painelDasAbas = this.container.querySelector('.painel-abas');
+    const posicionar = () => (celular.matches ? painelDasAbas : linhaDasAbas).appendChild(this.elPista);
+    celular.addEventListener('change', posicionar);
+    posicionar();
   }
 
   /** Mostra uma aba ('algoritmo' ou 'log') e esconde a outra. */
@@ -281,6 +360,7 @@ export class PainelAlgoritmo {
   limparLog() {
     this.linhasLog = [];
     this.elLog.innerHTML = '';
+    this.agendarRolagemDoLog();
   }
 
   adicionarLog(texto, classe = '') {
@@ -295,6 +375,7 @@ export class PainelAlgoritmo {
     }
     this.logColado = true;
     this.rolarLogParaOFim();
+    this.agendarRolagemDoLog();
   }
 
   /** Equação do hiperplano com os números de agora, em LaTeX. */

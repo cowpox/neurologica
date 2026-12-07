@@ -46,6 +46,15 @@ const RAIZ_2_SOBRE_PI = Math.sqrt(2 / Math.PI);
  * para o resultado ser idêntico em qualquer navegador.
  */
 export const ATIVACOES = {
+  // Linear (identidade): f(z) = z, derivada 1. Diferenciável, mas NÃO linear por fora: é a primeira
+  // opção e a padrão da rede: o contraexemplo da Q4. O erro volta até os ocultos, e mesmo assim a rede
+  // inteira equivale a uma reta só (W₂(W₁x + b₁) + b₂), então o XOR nunca resolve.
+  linear: {
+    rotulo: 'Linear',
+    f: (z) => z,
+    derivadaDaSaida: () => 1,
+    faixa: [-1, 1],
+  },
   sigmoide: {
     rotulo: 'sigmoide',
     f: sigmoide,

@@ -1095,6 +1095,13 @@
     background-color: var(--cor-superficie);
     box-shadow: var(--sombra-elevada);
     min-width: anchor-size(width);
+    /* Sem barra de rolagem: o navegador limita a altura da lista ao espaço que sobra na tela,
+       e com as 8 ativações aparecia uma rolagem. A lista mostra todas as opções e abre para o
+       lado (baixo ou cima) que tiver mais espaço. */
+    max-block-size: none;
+    overflow: visible;
+    position-try-order: most-block-size;
+    position-try-fallbacks: flip-block;
     opacity: 0;
     translate: 0 -4px;
     transition: opacity 140ms ease-out, translate 140ms ease-out, overlay 140ms allow-discrete, display 140ms allow-discrete;
@@ -1188,6 +1195,15 @@
   min-width: 0;
 }
 .aba-pista[hidden] { display: none; }
+/* no celular a pista sai da linha das abas e fica embaixo do log (ver algoritmo.js) */
+.painel-abas > .aba-pista {
+  margin: 0;
+  padding: 8px 12px;
+  min-height: 34px;                   /* não encolhe enquanto o texto está vazio */
+  border-top: 1px solid var(--cor-borda);
+  text-align: center;
+  white-space: normal;
+}
 .aba-painel { padding-top: 8px; overflow-y: auto; }
 .aba-painel[hidden] { display: none; }
 .aba-painel--log { display: flex; flex-direction: column; padding-top: 4px; }
@@ -1199,50 +1215,96 @@
   .painel-abas .painel-log { height: 200px; }
 }
 
-/* play flutuante (telas estreitas) */
+/* barra de rolagem horizontal do log, sempre à vista no celular (ver algoritmo.js). Tem a
+   aparência da barra fina do log e toma o lugar da do navegador, que ali some sozinha. */
+.log-rolagem { display: none; }
+@media (max-width: 720px) {
+  .painel-abas .painel-log { scrollbar-width: none; }
+  .painel-abas .painel-log::-webkit-scrollbar { display: none; }
+  .log-rolagem:not([hidden]) {
+    display: block;
+    flex-shrink: 0;
+    padding: 9px 12px;                /* área de toque maior que a barra desenhada */
+    cursor: pointer;
+    touch-action: none;               /* o arrasto rola o log, não a página */
+    -webkit-tap-highlight-color: transparent;
+  }
+  .log-rolagem-trilho { height: 7px; }
+  .log-rolagem-polegar {
+    height: 100%;
+    border-radius: var(--raio-pilula);
+    background-color: var(--cor-borda);
+  }
+}
 
-/* No telefone e no tablet em coluna única, o play do treino fica preso no canto da tela
-   enquanto o leitor rola pelo laboratório de um ato (ver play_flutuante.js). No PC não existe. */
-.play-flutuante { display: none; }
+/* play e próximo passo flutuantes (telas estreitas) */
+
+/* No telefone e no tablet em coluna única, o play e o próximo passo ficam presos no canto da
+   tela enquanto o leitor rola pelo laboratório de um ato (ver play_flutuante.js). No PC não
+   existem. */
+.controles-flutuantes { display: none; }
 @media (max-width: 899px) {
-  .play-flutuante {
+  .controles-flutuantes {
     position: fixed;
     right: 16px;
     bottom: calc(16px + env(safe-area-inset-bottom, 0px));
     z-index: 25;                      /* abaixo dos balões de ajuda (30) e do cabeçalho (40) */
-    width: 60px;
-    height: 60px;
-    display: grid;
-    place-items: center;
-    border: none;
-    border-radius: 50%;
-    background-color: var(--cor-primaria);
-    color: var(--cor-sobre-escuro);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28), 0 0 0 4px color-mix(in srgb, var(--cor-primaria) 22%, transparent);
-    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
     opacity: 0;
     visibility: hidden;
-    pointer-events: none;
+    pointer-events: none;             /* o vão entre os botões deixa o toque passar */
     transform: translateY(16px) scale(0.9);
-    transition: opacity 180ms ease-out, transform 180ms ease-out, visibility 0s linear 180ms, background-color var(--transicao-rapida);
-    -webkit-tap-highlight-color: transparent;
+    transition: opacity 180ms ease-out, transform 180ms ease-out, visibility 0s linear 180ms;
   }
-  .play-flutuante--visivel {
+  .controles-flutuantes--visivel {
     opacity: 1;
     visibility: visible;
-    pointer-events: auto;
     transform: none;
     transition-delay: 0s;
   }
-  .play-flutuante:active { transform: scale(0.94); }
-  .play-flutuante:focus-visible { outline: 3px solid var(--cor-primaria-forte); outline-offset: 3px; }
+  .controles-flutuantes--visivel button { pointer-events: auto; }
+  .play-flutuante,
+  .passo-flutuante {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    touch-action: manipulation;       /* toques seguidos não dão zoom na página */
+    transition: background-color var(--transicao-rapida);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .play-flutuante {
+    width: 60px;
+    height: 60px;
+    border: none;
+    background-color: var(--cor-primaria);
+    color: var(--cor-sobre-escuro);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28), 0 0 0 4px color-mix(in srgb, var(--cor-primaria) 22%, transparent);
+  }
+  .passo-flutuante {
+    width: 50px;
+    height: 50px;
+    border: 1px solid var(--cor-borda);
+    background-color: var(--cor-superficie);
+    color: var(--cor-primaria-forte);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+  }
+  .play-flutuante:active,
+  .passo-flutuante:active { transform: scale(0.94); }
+  .play-flutuante:focus-visible,
+  .passo-flutuante:focus-visible { outline: 3px solid var(--cor-primaria-forte); outline-offset: 3px; }
   .play-flutuante svg { width: 28px; height: 28px; fill: currentColor; }
+  .passo-flutuante svg { width: 24px; height: 24px; fill: currentColor; }
   .play-flutuante .icone-pausar { display: none; }
   .play-flutuante--rodando .icone-tocar { display: none; }
   .play-flutuante--rodando .icone-pausar { display: block; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .play-flutuante { transition: opacity 1ms, visibility 0s; transform: none; }
+  .controles-flutuantes { transition: opacity 1ms, visibility 0s; transform: none; }
 }
 
 /* arte de borda a borda (Ato 3) */
@@ -1608,7 +1670,8 @@ html { scrollbar-color: color-mix(in srgb, var(--cor-primaria) 40%, var(--cor-bo
 .zoom-ativo .conquista,
 .zoom-ativo .plano-canvas { box-shadow: none !important; }
 .zoom-ativo [data-revelar] { filter: none !important; }
-.zoom-ativo .play-flutuante { box-shadow: none; }
+.zoom-ativo .play-flutuante,
+.zoom-ativo .passo-flutuante { box-shadow: none; }
 
 /* rede: controles das camadas em grade quando a rede é estreita */
 

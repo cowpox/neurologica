@@ -228,17 +228,18 @@ export class Laboratorio {
       porta: 'AND',
       modo: 'perceptron',
       camadas: [2],
-      ativacao: 'tanh',
+      ativacao: 'linear',
       taxa: null,          // η inicial; null = o padrão do modo
       taxasIniciais: {},   // η inicial por modo, ao trocar de modo (ex.: { mlp: 0.1 })
       rotulos: {},         // rótulos próprios dos modos neste laboratório (ex.: '1 neurônio')
       arquiteturaEditavel: true,
       controlesExtras: false, // semente, reinício automático e máximo de épocas (laboratório livre)
       semente: 42,
-      problemas: ['portas'], // ['portas', 'classificacao'] no laboratório livre
+      sementesProntas: null, // nos atos: lista de sementes para escolher quando o modelo é a rede
+      problemas:['portas'], // ['portas', 'classificacao'] no laboratório livre
       dataset: 'gaussianas',
       // "Próximo passo" em duas fases (atos): o gráfico só muda quando a linha que corrige os
-      // pesos acende no pseudocódigo. Desligado no laboratório livre.
+      // pesos acende no pseudocódigo. Vale nos atos e no laboratório livre.
       passoSincronizado: true,
       ...config,
     };
@@ -585,6 +586,9 @@ export class Laboratorio {
       seletorModo.addEventListener('change', (evento) => {
         this.modo = evento.target.value;
         this.taxa = this.taxaInicial(this.modo);
+        // Nos atos o campo da semente some fora da rede: volta à inicial, para a escolha
+        // não continuar valendo escondida no outro modelo.
+        if (!this.config.controlesExtras) this.semente = this.config.semente;
         this.pausar();
         this.montarCampos();
         this.construirTreino();
@@ -666,7 +670,25 @@ export class Laboratorio {
     this.elCampos.appendChild(campoTaxa);
     this.seletorTaxa = seletorTaxa;
 
-    if (this.config.controlesExtras) this.montarCamposExtras();
+    if (this.config.controlesExtras) {
+      this.montarCamposExtras();
+    } else if (this.config.sementesProntas && this.modo === 'mlp') {
+      const seletorSemente = document.createElement('select');
+      seletorSemente.className = 'campo-controle';
+      this.config.sementesProntas.forEach((valor) => {
+        const opcao = document.createElement('option');
+        opcao.value = String(valor);
+        opcao.textContent = String(valor);
+        seletorSemente.appendChild(opcao);
+      });
+      seletorSemente.value = String(this.semente);
+      seletorSemente.addEventListener('change', (evento) => {
+        this.semente = Number(evento.target.value);
+        this.pausar();
+        this.construirTreino();
+      });
+      this.adicionarCampoSemente(seletorSemente);
+    }
 
     // velocidade da animação
     const seletorVelocidade = document.createElement('select');
@@ -682,6 +704,17 @@ export class Laboratorio {
       this.velocidade = Number(evento.target.value);
     });
     this.elCampos.appendChild(this.criarCampo('Velocidade', seletorVelocidade));
+  }
+
+  /** O campo "Semente" (rótulo e ajuda) em volta do controle: número no livre, lista nos atos. */
+  adicionarCampoSemente(controle) {
+    const campo = this.criarCampo('Semente', controle);
+    campo.querySelector('.campo-rotulo').appendChild(criarAjuda(
+      'Semente',
+      'O número que sorteia os pesos iniciais. A mesma semente dá sempre o mesmo treino, para ' +
+      'repetir um experimento; outra semente, outro ponto de partida.',
+    ));
+    this.elCampos.appendChild(campo);
   }
 
   /**
@@ -723,13 +756,7 @@ export class Laboratorio {
       this.pausar();
       this.construirTreino();
     });
-    const campoSemente = this.criarCampo('Semente', semente);
-    campoSemente.querySelector('.campo-rotulo').appendChild(criarAjuda(
-      'Semente',
-      'O número que sorteia os pesos iniciais. A mesma semente dá sempre o mesmo treino, para ' +
-      'repetir um experimento; outra semente, outro ponto de partida.',
-    ));
-    this.elCampos.appendChild(campoSemente);
+    this.adicionarCampoSemente(semente);
 
     if (this.modo === 'mlp') {
       const campoReinicio = this.criarCampo('Reinício automático', seletor(
@@ -739,7 +766,7 @@ export class Laboratorio {
       campoReinicio.querySelector('.campo-rotulo').appendChild(criarAjuda(
         'Reinício automático',
         'Se em 300 épocas o erro quase não cai, a rede interrompe aquela tentativa e sorteia ' +
-        'pesos novos. Desligue para ver a rede presa num mínimo local ou num platô.',
+        'pesos novos. Desligue para ver até onde uma única tentativa chega.',
       ));
       this.elCampos.appendChild(campoReinicio);
     }
@@ -883,8 +910,14 @@ export class Laboratorio {
     this.botaoTocar?.setAttribute('aria-label', 'Iniciar treino');
     if (this.quadro) cancelAnimationFrame(this.quadro);
     // o último quadro do treino saiu na grade leve: redesenha parado, com a resolução cheia
+    // Se um passo sincronizado começou nesse meio-tempo (clique em "passo" com o treino
+    // rodando), redesenha o estado de ANTES dele: o novo só aparece com a linha de correção.
     if (estavaRodando && this.plano.resolucao > 60) {
-      requestAnimationFrame(() => { if (!this.rodando && this.treino) this.renderizar(null); });
+      requestAnimationFrame(() => {
+        if (this.rodando || !this.treino) return;
+        if (this.passoPendente) this.passoPendente.desenharAntes();
+        else this.renderizar(null);
+      });
     }
   }
 
@@ -1089,8 +1122,8 @@ export class Laboratorio {
     if (treino.estado === 'convergiu') return { texto: `✓ convergiu na época ${epoca}: ${total}/${total} certos.`, resolveu: erros === 0 };
     if (treino.estado === 'esgotou') {
       return {
-        texto: `✗ interrompido na época ${epoca}: em ${treino.reinicios.length + 1} tentativas seguidas o erro estagnou ` +
-          '(mínimo local ou platô).',
+        texto: `✗ interrompido na época ${epoca}: em ${treino.reinicios.length + 1} tentativas seguidas o erro caiu ` +
+          'devagar demais. Experimente mudar o η ou a ativação.',
         resolveu: false,
       };
     }
